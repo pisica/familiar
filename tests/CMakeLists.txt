@@ -1,0 +1,23 @@
+# familiar_add_test(<name> SOURCES <files...> LIBRARIES <targets...>)
+function(familiar_add_test name)
+    cmake_parse_arguments(ARG "" "" "SOURCES;LIBRARIES" ${ARGN})
+    qt_add_executable(${name} ${ARG_SOURCES})
+    target_link_libraries(${name} PRIVATE ${ARG_LIBRARIES} Qt6::Test)
+    familiar_configure_target(${name})
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endfunction()
+
+familiar_add_test(tst_notesyntax SOURCES tst_notesyntax.cpp LIBRARIES familiar_core)
+familiar_add_test(tst_notestore SOURCES tst_notestore.cpp LIBRARIES familiar_core)
+familiar_add_test(tst_toolstore SOURCES tst_toolstore.cpp LIBRARIES familiar_core)
+familiar_add_test(tst_command SOURCES tst_command.cpp LIBRARIES familiar_app)
+familiar_add_test(tst_settings SOURCES tst_settings.cpp LIBRARIES familiar_app)
+familiar_add_test(tst_hotkeymanager SOURCES tst_hotkeymanager.cpp LIBRARIES familiar_app)
+familiar_add_test(tst_contextwatcher SOURCES tst_contextwatcher.cpp LIBRARIES familiar_app)
+familiar_add_test(tst_quitdialog SOURCES tst_quitdialog.cpp LIBRARIES familiar_ui)
+
+# Starts real processes (`sleep`), like the process backend it tests.
+if(UNIX AND NOT APPLE)
+    familiar_add_test(tst_toolrunner SOURCES tst_toolrunner.cpp LIBRARIES familiar_app)
+endif()

@@ -1,0 +1,18 @@
+# Build output
+/build/
+compile_commands.json
+
+# Notes created by development builds (see FAMILIAR_DEV_DATA_DIR)
+/devdata/
+
+# Per-developer CMake presets (e.g. a local Qt path)
+CMakeUserPresets.json
+
+# Editors and tools
+/.cache/
+/.vscode/
+/.idea/
+*.user
+*.swp
+*~
+.DS_Store

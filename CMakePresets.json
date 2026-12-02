@@ -1,0 +1,46 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "dev",
+      "displayName": "Debug build against ~/.local/opt/Qt/6.11.3",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/dev",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_PREFIX_PATH": "$env{HOME}/.local/opt/Qt/6.11.3/gcc_64",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "FAMILIAR_DEV_DATA_DIR": "${sourceDir}/devdata"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release build against ~/.local/opt/Qt/6.11.3",
+      "inherits": "dev",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "FAMILIAR_DEV_DATA_DIR": ""
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "dev",
+      "configurePreset": "dev"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "dev",
+      "configurePreset": "dev",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}
