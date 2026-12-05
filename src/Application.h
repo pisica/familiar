@@ -62,6 +62,8 @@ private:
 
     void startToolsForContext();
     void onAboutToQuit();
+    // Shows an error on the overlay and logs it.
+    void showError(const QString &message);
 
     QString m_dataDir;
     Settings m_settings;

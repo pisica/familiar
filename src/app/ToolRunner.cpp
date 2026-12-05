@@ -1,9 +1,11 @@
 #include "app/ToolRunner.h"
 
 #include "app/Logging.h"
+#include "platform/ToolOutput.h"
 
 #include <QDeadlineTimer>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -22,6 +24,7 @@ namespace familiar {
 namespace {
 
 constexpr auto kPollInterval = 2s;
+constexpr int kRecordedLines = 500; // shown by recordedOutput()
 constexpr auto kGracePeriod = 4s; // before a stopped tool is killed
 constexpr auto kQuitPollInterval = 50ms;
 constexpr auto kKillSettleTime = 500ms;
@@ -33,6 +36,13 @@ const QString stopOnQuit = u"stopOnQuit"_s;
 const QString pid = u"pid"_s;
 const QString token = u"token"_s;
 } // namespace key
+
+// The journal name of a tool's recorded output. Tool ids are unique and
+// stay the same when the tool or its game is renamed.
+QString outputName(const QString &toolId)
+{
+    return u"familiar-tool-"_s + toolId;
+}
 
 } // namespace
 
@@ -73,9 +83,21 @@ ToolRunner::Key ToolRunner::keyFor(const QString &context, const QString &toolId
     return context + u'/' + toolId;
 }
 
-QString ToolRunner::logFile(const QString &context, const QString &toolId) const
+bool ToolRunner::canRecordOutput()
 {
-    return m_stateDir + u"/logs/"_s + context + u'/' + toolId + u".log"_s;
+    return platform::canRecordToolOutput();
+}
+
+void ToolRunner::setRecordsOutput(bool record)
+{
+    m_recordOutput = record && canRecordOutput();
+    qCInfo(lcTools) << (m_recordOutput ? "Recording what tools print, from now on"
+                                       : "Not recording what tools print");
+}
+
+Result<QString> ToolRunner::recordedOutput(const QString &toolId)
+{
+    return platform::recordedToolOutput(outputName(toolId), kRecordedLines);
 }
 
 Result<> ToolRunner::start(const QString &context, const Tool &tool)
@@ -88,18 +110,22 @@ Result<> ToolRunner::start(const QString &context, const Tool &tool)
     if (!program)
         return std::unexpected(program.error());
 
-    const QString log = logFile(context, tool.id);
-    QDir().mkpath(QFileInfo(log).absolutePath());
     const QString workingDirectory = expandHome(tool.workingDirectory.trimmed());
+    platform::ProgramCall call{.program = *program,
+                               .arguments = QProcess::splitCommand(tool.arguments)};
+    if (m_recordOutput)
+        call = platform::recordingOutput(outputName(tool.id), call);
 
     QProcess process;
-    process.setProgram(*program);
-    process.setArguments(QProcess::splitCommand(tool.arguments));
+    process.setProgram(call.program);
+    process.setArguments(call.arguments);
     process.setWorkingDirectory(workingDirectory.isEmpty() ? QFileInfo(*program).absolutePath()
                                                            : workingDirectory);
+    // Not recording: what the tool prints is dropped, as when it's started
+    // from the desktop. Recording: the journal takes it over these.
     process.setStandardInputFile(QProcess::nullDevice());
     process.setProcessChannelMode(QProcess::MergedChannels);
-    process.setStandardOutputFile(log, QIODevice::Truncate);
+    process.setStandardOutputFile(QProcess::nullDevice());
 
     qint64 pid = 0;
     if (!process.startDetached(&pid))

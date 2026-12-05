@@ -2,6 +2,7 @@
 
 #include "ui/Theme.h"
 
+#include <QCheckBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QGroupBox>
@@ -89,6 +90,24 @@ SettingsDialog::SettingsDialog(const Values &current, ApplyFunction apply, QWidg
     });
     layout->addWidget(overlay);
 
+    // Tools
+    auto *tools = new QGroupBox(tr("Tools"), this);
+    auto *toolsLayout = new QVBoxLayout(tools);
+    m_recordToolOutput = new QCheckBox(tr("Record what tools print (in the system journal)"), tools);
+    m_recordToolOutput->setChecked(current.recordToolOutput);
+    m_recordToolOutput->setEnabled(current.canRecordToolOutput);
+    auto *recordHint = new QLabel(
+        current.canRecordToolOutput
+            ? tr("For finding out why a tool misbehaves: applies to tools started from now on; "
+                 "right-click a tool to see its output. Off each time Familiar starts.")
+            : tr("Not available: this system has no journal to record to."),
+        tools);
+    recordHint->setWordWrap(true);
+    recordHint->setStyleSheet(theme::textColor(theme::kMuted));
+    toolsLayout->addWidget(m_recordToolOutput);
+    toolsLayout->addWidget(recordHint);
+    layout->addWidget(tools);
+
     m_error = new QLabel(this);
     m_error->setWordWrap(true);
     m_error->setStyleSheet(theme::textColor(theme::kError));
@@ -107,6 +126,8 @@ SettingsDialog::Values SettingsDialog::values() const
     for (const auto &[action, edit] : m_hotkeyEdits)
         values.hotkeys[action] = edit->keySequence();
     values.overlayOpacity = m_opacity->value() / 100.0;
+    values.recordToolOutput = m_recordToolOutput->isChecked();
+    values.canRecordToolOutput = m_recordToolOutput->isEnabled();
     return values;
 }
 

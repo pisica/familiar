@@ -98,7 +98,7 @@ Application::Application(const QString &dataDir, QObject *parent)
     connect(m_overlay.get(), &ui::Overlay::itemChecked, this,
             [this](const QString &context, const NowItem &item) {
                 if (auto ok = m_notes.setItemDone(context, item, true); !ok)
-                    m_overlay->showMessage(ok.error(), kErrorMessageDuration);
+                    showError(ok.error());
                 refreshFromDisk();
             });
     connect(m_overlay.get(), &ui::Overlay::quickNoteRequested, this,
@@ -193,6 +193,8 @@ void Application::execute(const Request &request)
 void Application::selectContext(const QString &context)
 {
     const bool changed = context != m_context;
+    if (changed)
+        qCInfo(lcApp) << "Switched to game" << context;
     m_context = context;
     m_settings.setCurrentContext(context);
     m_overlay->setContextName(context);
@@ -239,14 +241,14 @@ void Application::startToolsForContext()
         return;
     const Result<QList<Tool>> tools = m_tools.load(m_context);
     if (!tools) {
-        m_overlay->showMessage(tools.error(), kErrorMessageDuration);
+        showError(tools.error());
         return;
     }
     for (const Tool &tool : *tools) {
         if (!tool.startWithContext)
             continue;
         if (auto ok = launchTool(m_runner, m_context, tool); !ok)
-            m_overlay->showMessage(ok.error(), kErrorMessageDuration);
+            showError(ok.error());
     }
 }
 
@@ -314,7 +316,7 @@ void Application::submitQuickNote(const QString &text)
     if (added)
         m_overlay->showMessage(addedNoteMessage(*added));
     else
-        m_overlay->showMessage(added.error(), kErrorMessageDuration);
+        showError(added.error());
     refreshFromDisk();
     returnFocusToGame();
 }
@@ -365,6 +367,8 @@ void Application::showSettings()
     ui::SettingsDialog::Values current;
     current.hotkeys = m_hotkeys.saved();
     current.overlayOpacity = m_settings.overlayOpacity();
+    current.recordToolOutput = m_runner.recordsOutput();
+    current.canRecordToolOutput = ToolRunner::canRecordOutput();
 
     // While the dialog is open the hotkeys are released, so pressing them records
     // them in the key fields instead of triggering their actions.
@@ -374,6 +378,8 @@ void Application::showSettings()
         if (QStringList problems = m_hotkeys.trySave(values.hotkeys); !problems.isEmpty())
             return problems;
         m_settings.setOverlayOpacity(values.overlayOpacity);
+        if (values.recordToolOutput != m_runner.recordsOutput())
+            m_runner.setRecordsOutput(values.recordToolOutput);
         return QStringList();
     };
 
@@ -429,6 +435,13 @@ void Application::onAboutToQuit()
     // "Stop when Familiar quits" option as configured.
     if (!m_toolsStoppedForQuit)
         m_runner.stopAndWait(m_runner.toolsToStopOnQuit(), kQuitGracePeriod);
+    qCInfo(lcApp) << "Quit normally";
+}
+
+void Application::showError(const QString &message)
+{
+    qCWarning(lcUi).noquote() << message;
+    m_overlay->showMessage(message, kErrorMessageDuration);
 }
 
 } // namespace familiar

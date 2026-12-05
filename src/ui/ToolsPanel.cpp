@@ -1,23 +1,27 @@
 #include "ui/ToolsPanel.h"
 
+#include "app/Logging.h"
 #include "app/ToolLauncher.h"
 #include "app/ToolRunner.h"
 #include "core/NoteStore.h"
 #include "core/ToolStore.h"
+#include "ui/ErrorMessage.h"
 #include "ui/Theme.h"
 #include "ui/ToolDialog.h"
 #include "ui/Widgets.h"
 
-#include <QDesktopServices>
-#include <QFileInfo>
+#include <QCoreApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSet>
-#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -31,6 +35,48 @@ constexpr int kToolIdRole = Qt::UserRole;
 constexpr int kMaxVisibleTools = 8;
 constexpr int kMaxVisibleAlsoRunning = 4;
 constexpr int kButtonWidth = 64;
+constexpr QSize kOutputWindowSize{760, 460};
+
+QString outputText(const QString &toolId)
+{
+    const Result<QString> output = ToolRunner::recordedOutput(toolId);
+    if (!output)
+        return output.error();
+    if (output->trimmed().isEmpty()) {
+        return QCoreApplication::translate(
+            "ToolsPanel",
+            "Nothing recorded for this tool.\n\nTo see what it prints, turn on “Record what "
+            "tools print” in Settings, then start the tool again.");
+    }
+    return *output;
+}
+
+// What a tool printed while recording was on, with a Refresh button.
+void showToolOutput(QWidget *parent, const QString &toolName, const QString &toolId)
+{
+    QDialog dialog(parent);
+    dialog.setWindowTitle(QCoreApplication::translate("ToolsPanel", "Output of %1").arg(toolName));
+    dialog.resize(kOutputWindowSize);
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *text = new QPlainTextEdit(&dialog);
+    text->setReadOnly(true);
+    text->setLineWrapMode(QPlainTextEdit::NoWrap);
+    text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    layout->addWidget(text, 1);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    QPushButton *refresh = buttons->addButton(QCoreApplication::translate("ToolsPanel", "Refresh"),
+                                              QDialogButtonBox::ActionRole);
+    layout->addWidget(buttons);
+
+    const auto load = [text, toolId] {
+        text->setPlainText(outputText(toolId));
+        text->moveCursor(QTextCursor::End); // newest at the bottom, in view
+    };
+    QObject::connect(refresh, &QPushButton::clicked, &dialog, load);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    load();
+    dialog.exec();
+}
 
 struct RowSpec {
     QString marker; // "●" or "↗"
@@ -145,6 +191,7 @@ void ToolsPanel::reloadTools()
         if (loaded)
             m_tools = std::move(*loaded);
         else
+            qCWarning(lcUi).noquote() << loaded.error();
             emit statusMessage(loaded.error());
     }
 
@@ -218,7 +265,7 @@ void ToolsPanel::reloadAlsoRunning()
 void ToolsPanel::launch(const Tool &tool)
 {
     if (auto ok = launchTool(m_runner, m_context, tool); !ok) {
-        QMessageBox::warning(this, tr("Start %1").arg(tool.name), ok.error());
+        showError(this, tr("Start %1").arg(tool.name), ok.error());
         return;
     }
     emit statusMessage(tool.isLink() ? tr("Opened %1").arg(tool.name)
@@ -232,7 +279,7 @@ void ToolsPanel::editTool(const Tool &tool)
         return;
     const Result<Tool> saved = m_toolStore.upsert(m_context, dialog.tool());
     if (!saved) {
-        QMessageBox::warning(this, tr("Save tool"), saved.error());
+        showError(this, tr("Save tool"), saved.error());
         return;
     }
     m_runner.updateTool(m_context, *saved);
@@ -246,7 +293,7 @@ void ToolsPanel::removeTool(const Tool &tool)
     if (answer != QMessageBox::Yes)
         return;
     if (auto ok = m_toolStore.remove(m_context, tool.id); !ok) {
-        QMessageBox::warning(this, tr("Remove tool"), ok.error());
+        showError(this, tr("Remove tool"), ok.error());
         return;
     }
     reload();
@@ -258,12 +305,9 @@ void ToolsPanel::showToolMenu(const QPoint &position)
     if (const Tool *found = toolForItem(m_toolList->itemAt(position))) {
         const Tool tool = *found;
         menu.addAction(tr("Edit…"), this, [this, tool] { editTool(tool); });
-        if (tool.isProgram()) {
-            const QString log = m_runner.logFile(m_context, tool.id);
-            QAction *openLog = menu.addAction(tr("Open log"), this, [log] {
-                QDesktopServices::openUrl(QUrl::fromLocalFile(log));
-            });
-            openLog->setEnabled(QFileInfo::exists(log));
+        if (tool.isProgram() && ToolRunner::canRecordOutput()) {
+            menu.addAction(tr("Show output…"), this,
+                           [this, tool] { showToolOutput(this, tool.name, tool.id); });
         }
         menu.addSeparator();
         menu.addAction(tr("Remove…"), this, [this, tool] { removeTool(tool); });

@@ -1,8 +1,10 @@
 #include "ui/PageEditor.h"
 
+#include "app/Logging.h"
 #include "core/NoteStore.h"
 #include "core/NoteSyntax.h"
 #include "ui/CurrentStateView.h"
+#include "ui/ErrorMessage.h"
 #include "ui/MarkdownHighlighter.h"
 #include "ui/PageView.h"
 #include "ui/PasteConversion.h"
@@ -13,7 +15,6 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
-#include <QMessageBox>
 #include <QMimeData>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -283,6 +284,7 @@ void PageEditor::save()
         return;
     if (auto ok = m_notes.writePage(m_context, m_slug, m_editor->toPlainText()); !ok) {
         setSaveState(tr("Not saved"));
+        qCWarning(lcUi).noquote() << ok.error();
         emit statusMessage(ok.error());
         return;
     }
@@ -300,7 +302,7 @@ void PageEditor::clearDoneItems()
     save();
     const Result<int> removed = m_notes.clearDoneItems(m_context);
     if (!removed) {
-        QMessageBox::warning(this, tr("Clear done items"), removed.error());
+        showError(this, tr("Clear done items"), removed.error());
         return;
     }
     emit statusMessage(*removed > 0 ? tr("Removed %n done item(s)", nullptr, *removed)

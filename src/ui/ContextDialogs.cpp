@@ -1,10 +1,10 @@
 #include "ui/ContextDialogs.h"
 
 #include "core/NoteStore.h"
+#include "ui/ErrorMessage.h"
 
 #include <QCoreApplication>
 #include <QInputDialog>
-#include <QMessageBox>
 
 namespace familiar::ui {
 namespace {
@@ -27,7 +27,7 @@ std::optional<QString> promptNewContext(QWidget *parent, NoteStore &notes)
 
     const Result<QString> created = notes.createContext(name);
     if (!created) {
-        QMessageBox::warning(parent, title, created.error());
+        showError(parent, title, created.error());
         return std::nullopt;
     }
     return *created;

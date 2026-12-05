@@ -2,6 +2,7 @@
 #include "app/ToolRunner.h"
 #include "platform/Process.h"
 
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QJsonDocument>
@@ -12,6 +13,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUuid>
 
 #include <memory>
 
@@ -201,6 +203,50 @@ private slots:
         QVERIFY(!runner().start(u"G"_s, broken));
         QVERIFY(runner().running().isEmpty());
     }
+
+    // By default a tool's output isn't kept anywhere: a tool can outlive
+    // Familiar, so a file of its output could grow without limit.
+    void toolOutputIsNotKeptByDefault()
+    {
+        ToolRunner &fresh = runner();
+        QVERIFY(!fresh.recordsOutput()); // off at every start
+        Tool talker;
+        talker.id = u"t"_s;
+        talker.name = u"Talker"_s;
+        talker.command = u"sh"_s;
+        talker.arguments = u"-c \"echo out; echo err >&2\""_s;
+
+        QVERIFY(fresh.start(u"G"_s, talker));
+        QTRY_VERIFY_WITH_TIMEOUT(!fresh.isRunning(u"G"_s, u"t"_s), 6000);
+        QCOMPARE(QDir(m_dir->path()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
+                 QStringList{u"running.json"_s});
+    }
+
+    // Turned on, what a tool prints is recorded where the system keeps it
+    // small (the journal), and can be read back; the tool is still tracked.
+    void recordedOutputCanBeReadBack()
+    {
+        if (!ToolRunner::canRecordOutput())
+            QSKIP("No system journal to record to here.");
+        runner().setRecordsOutput(true);
+        Tool talker;
+        // Unique, so earlier runs' output in the journal can't make this pass.
+        talker.id = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+        talker.name = u"Talker"_s;
+        talker.command = u"sh"_s;
+        talker.arguments = u"-c \"echo out; echo err >&2; sleep 1\""_s;
+
+        QVERIFY(runner().start(u"G"_s, talker));
+        QVERIFY(runner().isRunning(u"G"_s, talker.id)); // the tool itself, not a wrapper
+        QTRY_VERIFY_WITH_TIMEOUT(!runner().isRunning(u"G"_s, talker.id), 6000);
+        QTRY_VERIFY_WITH_TIMEOUT(ToolRunner::recordedOutput(talker.id).value_or(QString())
+                                     .contains(u"err"_s),
+                                 5000);
+        QVERIFY(ToolRunner::recordedOutput(talker.id)->contains(u"out"_s));
+        QCOMPARE(QDir(m_dir->path()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
+                 QStringList{u"running.json"_s}); // still nothing kept by Familiar
+    }
+
 };
 
 QTEST_GUILESS_MAIN(TestToolRunner)

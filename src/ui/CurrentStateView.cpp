@@ -1,5 +1,6 @@
 #include "ui/CurrentStateView.h"
 
+#include "app/Logging.h"
 #include "core/NoteSyntax.h"
 #include "ui/Theme.h"
 
@@ -301,6 +302,7 @@ void CurrentStateView::updateNotice()
 void CurrentStateView::apply(const Result<> &result)
 {
     if (!result)
+        qCWarning(lcUi).noquote() << result.error();
         emit statusMessage(result.error());
     reload();
 }

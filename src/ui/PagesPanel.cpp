@@ -2,6 +2,7 @@
 
 #include "core/NoteStore.h"
 #include "core/NoteSyntax.h"
+#include "ui/ErrorMessage.h"
 #include "ui/Widgets.h"
 
 #include <QHBoxLayout>
@@ -187,7 +188,7 @@ void PagesPanel::createPage()
         return;
     const Result<QString> slug = m_notes.createPage(m_context, title);
     if (!slug) {
-        QMessageBox::warning(this, tr("New page"), slug.error());
+        showError(this, tr("New page"), slug.error());
         return;
     }
     reload();
@@ -205,7 +206,7 @@ void PagesPanel::renamePage(const QString &slug, const QString &title)
     emit aboutToModifyPages();
     const Result<QString> newSlug = m_notes.renamePage(m_context, slug, newTitle);
     if (!newSlug) {
-        QMessageBox::warning(this, tr("Rename page"), newSlug.error());
+        showError(this, tr("Rename page"), newSlug.error());
         return;
     }
     const bool wasSelected = slug == m_selectedSlug;
@@ -236,7 +237,7 @@ void PagesPanel::mergePage(const QString &slug, const QString &title)
 
     emit aboutToModifyPages();
     if (auto merged = m_notes.mergePage(m_context, slug, targetSlug); !merged) {
-        QMessageBox::warning(this, tr("Merge page"), merged.error());
+        showError(this, tr("Merge page"), merged.error());
         return;
     }
     const bool affectsSelection = m_selectedSlug == slug || m_selectedSlug == targetSlug;
@@ -255,7 +256,7 @@ void PagesPanel::deletePage(const QString &slug, const QString &title)
         return;
     emit aboutToModifyPages();
     if (auto deleted = m_notes.deletePage(m_context, slug); !deleted) {
-        QMessageBox::warning(this, tr("Delete page"), deleted.error());
+        showError(this, tr("Delete page"), deleted.error());
         return;
     }
     const bool wasSelected = slug == m_selectedSlug;

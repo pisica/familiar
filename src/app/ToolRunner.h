@@ -33,6 +33,10 @@ struct RunningTool {
 // stop-on-quit), tracks which are running, and stops them on request.
 // The running set is persisted in <stateDir>/running.json, so it survives a
 // restart of Familiar.
+//
+// What tools print is not kept, unless recording is turned on (it is off each
+// time Familiar starts): then it goes to the system journal (see
+// platform/ToolOutput.h), never to a file Familiar would have to keep small.
 class ToolRunner final : public QObject {
     Q_OBJECT
 
@@ -51,8 +55,13 @@ public:
 
     [[nodiscard]] bool isRunning(const QString &context, const QString &toolId) const;
     [[nodiscard]] QList<RunningTool> running() const; // sorted by context, then name
-    [[nodiscard]] QString logFile(const QString &context, const QString &toolId) const;
 
+    // Recording what tools print: applies to tools started from then on.
+    [[nodiscard]] static bool canRecordOutput();
+    [[nodiscard]] bool recordsOutput() const { return m_recordOutput; }
+    void setRecordsOutput(bool record);
+    // What a tool printed while recording was on: its last lines, with times.
+    [[nodiscard]] static Result<QString> recordedOutput(const QString &toolId);
     // Keeps tracking a context's tools after the context was renamed.
     void renameContext(const QString &oldName, const QString &newName);
     // Picks up a running tool's edited name and settings.
@@ -71,6 +80,7 @@ private:
     void notifyChanged();
 
     QString m_stateDir;
+    bool m_recordOutput = false;
     QHash<Key, RunningTool> m_running;
     QTimer m_pollTimer;
 };

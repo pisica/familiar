@@ -47,7 +47,7 @@ Open it with ☰ on the overlay, Ctrl+Alt+M, or `familiar main`.
   contexts and pages go to the trash.
 - **Tools**: companion apps (Path of Building, trade tools, ...) and links
   (wikis, build sites) for this game. Start, Stop or Open each one, or use
-  **Start all**. Right-click a tool to edit it, open its log or remove it.
+  **Start all**. Right-click a tool to edit it, see its output or remove it.
   Options per tool:
   - **Start when this game is selected** (links open instead)
   - **Stop when Familiar quits**: off by default, so a tool like Path of
@@ -94,9 +94,20 @@ Data is plain Markdown, one folder per game context:
     _now.md                          current state (- [ ] / - [x] items)
     dorian.md                        one page per tag
     tools.json                       this game's tools
-  logs/<context>/<tool>.log          output of the last run of each tool
   running.json                       tools started by Familiar that are running
 ```
+
+Familiar's own log is kept apart, in `~/.local/state/familiar/familiar.log`
+(with `familiar.log.1`, the previous one): about 1 MB each, so about 2 MB at
+most. With `--data`, `FAMILIAR_DATA` or a dev build, it goes to `logs/` inside
+that data folder instead.
+
+What tools print is not kept: tools can outlive Familiar, and a file of their
+output could grow without limit. To find out why a tool misbehaves, turn on
+**Record what tools print** in Settings (off each time Familiar starts), start
+the tool again, then right-click it and choose **Show output**. The output goes
+to the system journal, which keeps it to a bounded size on its own
+(`journalctl --user -t familiar-tool-<id>` shows it too).
 
 ## Tray icon and settings
 
@@ -216,12 +227,22 @@ error message ready to show the user.
 
 ## Debugging
 
+Familiar logs to `~/.local/state/familiar/familiar.log` (and to the terminal,
+when there is one): startup details, game switches, tools started and
+stopped, every error shown on screen, Qt's own warnings, and "Quit normally"
+at the end. A log that ends without that line means Familiar crashed. Note
+text is never logged.
+
 Logging categories: `familiar.app`, `familiar.ipc`, `familiar.tools`,
-`familiar.hotkeys`. For example:
+`familiar.hotkeys`, `familiar.ui` (errors shown to the user). Info and above
+are logged by default. For more, for one run:
 
 ```
 QT_LOGGING_RULES="familiar.*.debug=true" ./build/dev/bin/familiar
 ```
+
+or, to keep it on, put `familiar.*.debug=true` under `[Rules]` in
+`~/.config/QtProject/qtlogging.ini` (delete the file to go back).
 
 To check the UI without a screen (or without covering a running game):
 

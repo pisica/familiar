@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 
+class QCheckBox;
 class QKeySequenceEdit;
 class QLabel;
 class QSlider;
@@ -22,6 +23,9 @@ public:
     struct Values {
         std::map<HotkeyAction, QKeySequence> hotkeys;
         double overlayOpacity = 0.82;
+        // Not saved: off each time Familiar starts.
+        bool recordToolOutput = false;
+        bool canRecordToolOutput = false; // shown greyed out when false
     };
     // Applies the values; returns problems to show (the dialog then stays open).
     using ApplyFunction = std::function<QStringList(const Values &)>;
@@ -41,6 +45,7 @@ private:
     ApplyFunction m_apply;
     std::map<HotkeyAction, QKeySequenceEdit *> m_hotkeyEdits;
     QSlider *m_opacity = nullptr;
+    QCheckBox *m_recordToolOutput = nullptr;
     QLabel *m_opacityValue = nullptr;
     QLabel *m_error = nullptr;
 };

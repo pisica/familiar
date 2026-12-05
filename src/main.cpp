@@ -17,6 +17,11 @@ namespace {
 struct Options {
     familiar::Request request;
     QString dataDir;
+    // Familiar's log. The standard state folder
+    // (~/.local/state/familiar), unless the data folder was chosen (--data,
+    // FAMILIAR_DATA, dev builds): then "logs" inside it, so those runs keep
+    // their logs apart.
+    QString logDir;
 };
 
 // Exits the process (via QCommandLineParser) on --help, --version or bad usage.
@@ -65,12 +70,19 @@ Options parseCommandLine(const QApplication &app)
     if (dataDir.isEmpty())
         dataDir = QStringLiteral(FAMILIAR_DEV_DATA_DIR);
 #endif
-    if (dataDir.isEmpty())
+    QString logDir;
+    if (dataDir.isEmpty()) {
         dataDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u'/'
             + QLatin1StringView(familiar::kApplicationId);
+        logDir = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + u'/'
+            + QLatin1StringView(familiar::kApplicationId);
+    } else {
+        logDir = dataDir + u"/logs"_s;
+    }
 
     return {.request = {.command = *command, .context = parser.value(contextOption)},
-            .dataDir = QDir(dataDir).absolutePath()};
+            .dataDir = QDir(dataDir).absolutePath(),
+            .logDir = QDir(logDir).absolutePath()};
 }
 
 } // namespace
@@ -94,6 +106,12 @@ int main(int argc, char *argv[])
     const auto command = options.request.command;
     if (command == familiar::Command::Quit || command == familiar::Command::HideOverlay)
         return EXIT_SUCCESS; // nothing is running, so there is nothing to do
+
+    // This process is the running instance: only it writes the log file.
+    const QString logFile = options.logDir + u"/familiar.log"_s;
+    if (!familiar::logToFile(logFile))
+        qCWarning(lcApp) << "Cannot write the log file" << logFile;
+    qCInfo(lcApp).noquote() << familiar::startupSummary(options.dataDir);
 
     familiar::ui::theme::apply(app);
     familiar::Application instance(options.dataDir);

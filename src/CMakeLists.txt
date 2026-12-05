@@ -24,6 +24,7 @@ familiar_configure_target(familiar_core)
 add_library(familiar_platform STATIC
     platform/GlobalHotkeys.h
     platform/Process.h
+    platform/ToolOutput.h
     platform/WindowFocus.h
 )
 target_link_libraries(familiar_platform PUBLIC familiar_core Qt6::Gui)
@@ -32,6 +33,7 @@ if(UNIX AND NOT APPLE)
     pkg_check_modules(X11DEPS REQUIRED IMPORTED_TARGET x11 xcb)
     target_sources(familiar_platform PRIVATE
         platform/linux/ProcessLinux.cpp
+        platform/linux/ToolOutputLinux.cpp
         platform/x11/X11Support.cpp platform/x11/X11Support.h
         platform/x11/WindowFocusX11.cpp
         platform/x11/GlobalHotkeysX11.cpp)
@@ -39,6 +41,7 @@ if(UNIX AND NOT APPLE)
 else()
     target_sources(familiar_platform PRIVATE
         platform/stub/ProcessStub.cpp
+        platform/stub/ToolOutputStub.cpp
         platform/stub/WindowFocusStub.cpp
         platform/stub/GlobalHotkeysStub.cpp)
 endif()
@@ -51,6 +54,7 @@ add_library(familiar_app STATIC
     app/HotkeyManager.cpp app/HotkeyManager.h
     app/InstanceChannel.cpp app/InstanceChannel.h
     app/Logging.cpp app/Logging.h
+    app/LogFile.cpp app/LogFile.h
     app/Settings.cpp app/Settings.h
     app/ToolLauncher.cpp app/ToolLauncher.h
     app/ToolRunner.cpp app/ToolRunner.h
@@ -66,6 +70,7 @@ add_library(familiar_ui STATIC
     ui/ContextDialogs.cpp ui/ContextDialogs.h
     ui/CurrentStateView.cpp ui/CurrentStateView.h
     ui/DebugCapture.cpp ui/DebugCapture.h
+    ui/ErrorMessage.cpp ui/ErrorMessage.h
     ui/MainWindow.cpp ui/MainWindow.h
     ui/MarkdownHighlighter.cpp ui/MarkdownHighlighter.h
     ui/Overlay.cpp ui/Overlay.h

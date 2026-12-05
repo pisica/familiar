@@ -4,6 +4,7 @@
 #include "app/ToolRunner.h"
 #include "core/NoteStore.h"
 #include "ui/ContextDialogs.h"
+#include "ui/ErrorMessage.h"
 #include "ui/PageEditor.h"
 #include "ui/PagesPanel.h"
 #include "ui/Theme.h"
@@ -198,7 +199,7 @@ void MainWindow::renameContext()
     m_editor->save();
     const Result<QString> renamed = m_notes.renameContext(m_context, name);
     if (!renamed) {
-        QMessageBox::warning(this, tr("Rename game"), renamed.error());
+        showError(this, tr("Rename game"), renamed.error());
         return;
     }
     m_runner.renameContext(m_context, *renamed);
@@ -222,7 +223,7 @@ void MainWindow::deleteContext()
 
     m_editor->save();
     if (auto deleted = m_notes.deleteContext(m_context); !deleted) {
-        QMessageBox::warning(this, tr("Delete game"), deleted.error());
+        showError(this, tr("Delete game"), deleted.error());
         return;
     }
     emit contextSelected(m_notes.contexts().value(0));
