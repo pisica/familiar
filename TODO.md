@@ -7,7 +7,6 @@ needs ≥ 6.7). Installing should be as minimal an operation as possible while
 covering what's required. To nail down when building it:
 
 - where the AppImage (the app binary) goes
-- where the data folder is (today: `~/.local/share/familiar`)
 - whether to add a menu entry, and the icon files that needs (the icon is
   currently drawn in code)
 - versioning: tag releases, keep a changelog

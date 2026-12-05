@@ -20,9 +20,9 @@ constexpr int kConnectTimeoutMs = 500;
 constexpr int kReplyTimeoutMs = 1000;
 const QByteArray kAcknowledgement = "ok";
 
-QString serverName(const QString &dataDir)
+QString serverName(const QString &configDir)
 {
-    const QByteArray pathHash = QCryptographicHash::hash(QDir::cleanPath(dataDir).toUtf8(),
+    const QByteArray pathHash = QCryptographicHash::hash(QDir::cleanPath(configDir).toUtf8(),
                                                          QCryptographicHash::Sha1)
                                     .toHex()
                                     .left(10);
@@ -32,10 +32,10 @@ QString serverName(const QString &dataDir)
 
 } // namespace
 
-bool sendToRunningInstance(const QString &dataDir, const Request &request)
+bool sendToRunningInstance(const QString &configDir, const Request &request)
 {
     QLocalSocket socket;
-    socket.connectToServer(serverName(dataDir));
+    socket.connectToServer(serverName(configDir));
     if (!socket.waitForConnected(kConnectTimeoutMs))
         return false;
 
@@ -50,9 +50,9 @@ bool sendToRunningInstance(const QString &dataDir, const Request &request)
     return true;
 }
 
-InstanceServer::InstanceServer(const QString &dataDir, QObject *parent)
+InstanceServer::InstanceServer(const QString &configDir, QObject *parent)
     : QObject(parent),
-      m_dataDir(dataDir)
+      m_configDir(configDir)
 {
     m_server.setSocketOptions(QLocalServer::UserAccessOption);
     connect(&m_server, &QLocalServer::newConnection, this, &InstanceServer::acceptConnections);
@@ -60,7 +60,7 @@ InstanceServer::InstanceServer(const QString &dataDir, QObject *parent)
 
 Result<> InstanceServer::listen()
 {
-    const QString name = serverName(m_dataDir);
+    const QString name = serverName(m_configDir);
     if (m_server.listen(name))
         return {};
     // We only get here after nobody answered on this name, so a socket file
@@ -69,6 +69,11 @@ Result<> InstanceServer::listen()
     if (m_server.listen(name))
         return {};
     return failure(tr("Cannot listen for commands: %1").arg(m_server.errorString()));
+}
+
+void InstanceServer::close()
+{
+    m_server.close();
 }
 
 void InstanceServer::acceptConnections()

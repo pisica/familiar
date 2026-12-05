@@ -24,7 +24,7 @@ inline constexpr std::array kHotkeyActions{
     HotkeyAction::MainWindow,
 };
 
-// Typed access to <data>/settings.ini. Every key and default lives here.
+// Typed access to settings.ini (see Paths). Every key and default lives here.
 class Settings {
     Q_DECLARE_TR_FUNCTIONS(familiar::Settings)
 
@@ -58,6 +58,11 @@ public:
 
     [[nodiscard]] QString currentContext() const;
     void setCurrentContext(const QString &context);
+
+    // Where the notes are kept, if the user moved them; empty for the standard
+    // folder. Written to disk at once: Familiar restarts right after changing it.
+    [[nodiscard]] QString dataFolder() const;
+    void setDataFolder(const QString &folder);
 
     [[nodiscard]] QByteArray mainWindowGeometry() const;
     void setMainWindowGeometry(const QByteArray &geometry);

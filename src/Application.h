@@ -4,6 +4,7 @@
 #include "app/ContextWatcher.h"
 #include "app/HotkeyManager.h"
 #include "app/InstanceChannel.h"
+#include "app/Paths.h"
 #include "app/Settings.h"
 #include "app/ToolRunner.h"
 #include "core/NoteStore.h"
@@ -32,7 +33,7 @@ class Application final : public QObject {
     Q_OBJECT
 
 public:
-    explicit Application(const QString &dataDir, QObject *parent = nullptr);
+    explicit Application(const Paths &paths, QObject *parent = nullptr);
     ~Application() override;
 
     Application(const Application &) = delete;
@@ -55,6 +56,12 @@ private:
 
     void showMainWindow();
     void showSettings();
+    void followMovedProgram();
+    // Asks where to keep the notes and moves them there; true if Familiar
+    // should now restart to use the new place.
+    [[nodiscard]] bool moveDataFolder(QWidget *parent);
+    // Starts a new Familiar and quits this one, leaving tools running.
+    void restart();
     // Quit from the menu: confirms which tools close along with Familiar.
     void quitInteractively();
     void showDebugDialogs();
@@ -65,7 +72,7 @@ private:
     // Shows an error on the overlay and logs it.
     void showError(const QString &message);
 
-    QString m_dataDir;
+    Paths m_paths;
     Settings m_settings;
     NoteStore m_notes;
     ToolStore m_tools;
@@ -85,6 +92,7 @@ private:
     QString m_context;
     WId m_focusBeforeQuickNote = 0;     // the game, to hand focus back to
     bool m_toolsStoppedForQuit = false; // quitInteractively() already handled them
+    bool m_restarting = false;
 };
 
 } // namespace familiar

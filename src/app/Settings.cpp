@@ -16,6 +16,7 @@ constexpr auto kOverlaySize = "overlay/size";
 constexpr auto kCurrentContext = "context/current";
 constexpr auto kMainGeometry = "mainWindow/geometry";
 constexpr auto kMainSplitter = "mainWindow/splitter";
+constexpr auto kDataFolder = "data/folder";
 
 const char *hotkey(HotkeyAction action)
 {
@@ -132,6 +133,20 @@ QString Settings::currentContext() const
 void Settings::setCurrentContext(const QString &context)
 {
     m_settings.setValue(key::kCurrentContext, context);
+}
+
+QString Settings::dataFolder() const
+{
+    return m_settings.value(key::kDataFolder).toString();
+}
+
+void Settings::setDataFolder(const QString &folder)
+{
+    if (folder.isEmpty())
+        m_settings.remove(key::kDataFolder);
+    else
+        m_settings.setValue(key::kDataFolder, folder);
+    m_settings.sync();
 }
 
 QByteArray Settings::mainWindowGeometry() const

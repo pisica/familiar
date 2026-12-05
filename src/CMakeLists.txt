@@ -23,6 +23,7 @@ familiar_configure_target(familiar_core)
 # --- platform ---------------------------------------------------------------
 add_library(familiar_platform STATIC
     platform/GlobalHotkeys.h
+    platform/MenuEntry.h
     platform/Process.h
     platform/ToolOutput.h
     platform/WindowFocus.h
@@ -32,6 +33,7 @@ if(UNIX AND NOT APPLE)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(X11DEPS REQUIRED IMPORTED_TARGET x11 xcb)
     target_sources(familiar_platform PRIVATE
+        platform/linux/MenuEntryLinux.cpp
         platform/linux/ProcessLinux.cpp
         platform/linux/ToolOutputLinux.cpp
         platform/x11/X11Support.cpp platform/x11/X11Support.h
@@ -40,6 +42,7 @@ if(UNIX AND NOT APPLE)
     target_link_libraries(familiar_platform PRIVATE PkgConfig::X11DEPS)
 else()
     target_sources(familiar_platform PRIVATE
+        platform/stub/MenuEntryStub.cpp
         platform/stub/ProcessStub.cpp
         platform/stub/ToolOutputStub.cpp
         platform/stub/WindowFocusStub.cpp
@@ -51,10 +54,12 @@ familiar_configure_target(familiar_platform)
 add_library(familiar_app STATIC
     app/Command.cpp app/Command.h
     app/ContextWatcher.cpp app/ContextWatcher.h
+    app/DataFolder.cpp app/DataFolder.h
     app/HotkeyManager.cpp app/HotkeyManager.h
     app/InstanceChannel.cpp app/InstanceChannel.h
     app/Logging.cpp app/Logging.h
     app/LogFile.cpp app/LogFile.h
+    app/Paths.cpp app/Paths.h
     app/Settings.cpp app/Settings.h
     app/ToolLauncher.cpp app/ToolLauncher.h
     app/ToolRunner.cpp app/ToolRunner.h

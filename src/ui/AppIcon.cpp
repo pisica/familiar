@@ -52,4 +52,9 @@ QIcon appIcon()
     return icon;
 }
 
+QImage appIconImage(int size)
+{
+    return render(size).toImage();
+}
+
 } // namespace familiar::ui

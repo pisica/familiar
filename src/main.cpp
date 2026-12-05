@@ -1,4 +1,5 @@
 #include "app/Logging.h"
+#include "app/Paths.h"
 #include "Application.h"
 #include "ui/Theme.h"
 #include "Version.h"
@@ -6,7 +7,6 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
-#include <QStandardPaths>
 
 #include <cstdio>
 
@@ -16,12 +16,7 @@ namespace {
 
 struct Options {
     familiar::Request request;
-    QString dataDir;
-    // Familiar's log. The standard state folder
-    // (~/.local/state/familiar), unless the data folder was chosen (--data,
-    // FAMILIAR_DATA, dev builds): then "logs" inside it, so those runs keep
-    // their logs apart.
-    QString logDir;
+    familiar::Paths paths;
 };
 
 // Exits the process (via QCommandLineParser) on --help, --version or bad usage.
@@ -43,7 +38,9 @@ Options parseCommandLine(const QApplication &app)
     const QCommandLineOption contextOption(
         {u"c"_s, u"context"_s}, u"Switch to this game first (created if needed)."_s, u"name"_s);
     const QCommandLineOption dataOption(
-        u"data"_s, u"Data folder (default: $FAMILIAR_DATA, else ~/.local/share/familiar)."_s,
+        u"data"_s,
+        u"Keep everything in this folder: notes, settings, log (default: $FAMILIAR_DATA, "
+        "else the standard folders)."_s,
         u"dir"_s);
     parser.addOption(contextOption);
     parser.addOption(dataOption);
@@ -70,19 +67,8 @@ Options parseCommandLine(const QApplication &app)
     if (dataDir.isEmpty())
         dataDir = QStringLiteral(FAMILIAR_DEV_DATA_DIR);
 #endif
-    QString logDir;
-    if (dataDir.isEmpty()) {
-        dataDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u'/'
-            + QLatin1StringView(familiar::kApplicationId);
-        logDir = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + u'/'
-            + QLatin1StringView(familiar::kApplicationId);
-    } else {
-        logDir = dataDir + u"/logs"_s;
-    }
-
     return {.request = {.command = *command, .context = parser.value(contextOption)},
-            .dataDir = QDir(dataDir).absolutePath(),
-            .logDir = QDir(logDir).absolutePath()};
+            .paths = familiar::resolvePaths(dataDir)};
 }
 
 } // namespace
@@ -96,25 +82,28 @@ int main(int argc, char *argv[])
     QApplication::setQuitOnLastWindowClosed(false);
 
     const Options options = parseCommandLine(app);
-    if (!QDir().mkpath(options.dataDir)) {
-        qCCritical(lcApp) << "Cannot create the data folder" << options.dataDir;
+    const familiar::Paths &paths = options.paths;
+    if (!QDir().mkpath(paths.dataDir)) {
+        qCCritical(lcApp) << "Cannot create the data folder" << paths.dataDir;
         return EXIT_FAILURE;
     }
 
-    if (familiar::sendToRunningInstance(options.dataDir, options.request))
+    if (familiar::sendToRunningInstance(paths.configDir, options.request))
         return EXIT_SUCCESS;
     const auto command = options.request.command;
     if (command == familiar::Command::Quit || command == familiar::Command::HideOverlay)
         return EXIT_SUCCESS; // nothing is running, so there is nothing to do
 
     // This process is the running instance: only it writes the log file.
-    const QString logFile = options.logDir + u"/familiar.log"_s;
+    const QString logFile = paths.logDir + u"/familiar.log"_s;
     if (!familiar::logToFile(logFile))
         qCWarning(lcApp) << "Cannot write the log file" << logFile;
-    qCInfo(lcApp).noquote() << familiar::startupSummary(options.dataDir);
+    qCInfo(lcApp).noquote() << familiar::startupSummary(paths.dataDir);
+    for (const QString &line : paths.broughtOver)
+        qCInfo(lcApp).noquote() << line;
 
     familiar::ui::theme::apply(app);
-    familiar::Application instance(options.dataDir);
+    familiar::Application instance(paths);
     if (auto listening = instance.listenForRequests(); !listening)
         qCWarning(lcApp).noquote() << listening.error();
     instance.execute(options.request);

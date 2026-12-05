@@ -1,5 +1,8 @@
 #include "ui/SettingsDialog.h"
 
+#include "app/Logging.h"
+#include "platform/MenuEntry.h"
+#include "ui/AppIcon.h"
 #include "ui/Theme.h"
 
 #include <QCheckBox>
@@ -108,6 +111,66 @@ SettingsDialog::SettingsDialog(const Values &current, ApplyFunction apply, QWidg
     toolsLayout->addWidget(recordHint);
     layout->addWidget(tools);
 
+    // Notes folder
+    auto *notes = new QGroupBox(tr("Notes folder"), this);
+    auto *notesLayout = new QVBoxLayout(notes);
+    auto *notesRow = new QHBoxLayout;
+    auto *folder = new QLabel(current.dataFolder, notes);
+    folder->setWordWrap(true);
+    folder->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    auto *move = new QPushButton(tr("Move…"), notes);
+    move->setEnabled(!current.dataFolderFixed);
+    notesRow->addWidget(folder, 1);
+    notesRow->addWidget(move);
+    auto *notesHint = new QLabel(
+        current.dataFolderFixed
+            ? tr("Chosen when Familiar was started (--data, FAMILIAR_DATA or a development "
+                 "build), so it can't be moved here.")
+            : tr("Where your games' notes are kept. You can move them, for example into a "
+                 "folder you sync between computers. Familiar restarts after a move."),
+        notes);
+    notesHint->setWordWrap(true);
+    notesHint->setStyleSheet(theme::textColor(theme::kMuted));
+    notesLayout->addLayout(notesRow);
+    notesLayout->addWidget(notesHint);
+    layout->addWidget(notes);
+    connect(move, &QPushButton::clicked, this, &SettingsDialog::moveDataFolderRequested);
+
+    // Applications menu: for a downloaded AppImage, which nothing installs.
+    if (platform::canAddMenuEntry()) {
+        auto *menu = new QGroupBox(tr("Applications menu"), this);
+        auto *menuLayout = new QVBoxLayout(menu);
+        m_menuEntryState = new QLabel(menu);
+        m_menuEntryState->setWordWrap(true);
+        m_menuEntryState->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        auto *buttonRow = new QHBoxLayout;
+        m_addMenuEntry = new QPushButton(menu);
+        m_removeMenuEntry = new QPushButton(tr("Remove from menu"), menu);
+        buttonRow->addWidget(m_addMenuEntry);
+        buttonRow->addWidget(m_removeMenuEntry);
+        buttonRow->addStretch();
+        menuLayout->addWidget(m_menuEntryState);
+        menuLayout->addLayout(buttonRow);
+        layout->addWidget(menu);
+
+        connect(m_addMenuEntry, &QPushButton::clicked, this, [this] {
+            const QString program = platform::currentProgram();
+            if (auto added = platform::addMenuEntry(program, appIconImage()); !added)
+                showProblem(added.error());
+            else
+                qCInfo(lcUi) << "Added to the applications menu:" << program;
+            showMenuEntryState();
+        });
+        connect(m_removeMenuEntry, &QPushButton::clicked, this, [this] {
+            if (auto removed = platform::removeMenuEntry(); !removed)
+                showProblem(removed.error());
+            else
+                qCInfo(lcUi) << "Removed from the applications menu";
+            showMenuEntryState();
+        });
+        showMenuEntryState();
+    }
+
     m_error = new QLabel(this);
     m_error->setWordWrap(true);
     m_error->setStyleSheet(theme::textColor(theme::kError));
@@ -118,6 +181,10 @@ SettingsDialog::SettingsDialog(const Values &current, ApplyFunction apply, QWidg
     connect(buttons, &QDialogButtonBox::accepted, this, &SettingsDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &SettingsDialog::reject);
     layout->addWidget(buttons);
+
+    // A new window is made at most 2/3 of the screen's height, which squeezes
+    // the wrapped texts: ask for the height the contents need at this width.
+    setMinimumHeight(layout->totalHeightForWidth(qMax(kMinimumWidth, sizeHint().width())));
 }
 
 SettingsDialog::Values SettingsDialog::values() const
@@ -129,6 +196,32 @@ SettingsDialog::Values SettingsDialog::values() const
     values.recordToolOutput = m_recordToolOutput->isChecked();
     values.canRecordToolOutput = m_recordToolOutput->isEnabled();
     return values;
+}
+
+void SettingsDialog::showMenuEntryState()
+{
+    const QString entry = platform::menuEntryProgram();
+    const bool has = platform::hasMenuEntry();
+    if (!has) {
+        m_menuEntryState->setText(
+            tr("Add Familiar to your applications menu to start it from there."));
+        m_addMenuEntry->setText(tr("Add to menu"));
+    } else if (entry == platform::currentProgram()) {
+        m_menuEntryState->setText(tr("Familiar is in your applications menu."));
+    } else {
+        m_menuEntryState->setText(
+            tr("Your applications menu starts another copy of Familiar: %1").arg(entry));
+        m_addMenuEntry->setText(tr("Start this copy instead"));
+    }
+    m_addMenuEntry->setVisible(!has || entry != platform::currentProgram());
+    m_removeMenuEntry->setVisible(has);
+}
+
+void SettingsDialog::showProblem(const QString &problem)
+{
+    qCWarning(lcUi).noquote() << problem;
+    m_error->setText(problem);
+    m_error->show();
 }
 
 QStringList SettingsDialog::duplicateHotkeys() const

@@ -85,22 +85,36 @@ Open it with ☰ on the overlay, Ctrl+Alt+M, or `familiar main`.
   result highlights every match and scrolls to the first (in the current
   state, the matching items). Escape or ✕ clears it.
 
-Data is plain Markdown, one folder per game context:
+Notes are plain Markdown, one folder per game context, in the notes folder
+(`~/.local/share/familiar` unless you moved it in Settings):
 
 ```
 ~/.local/share/familiar/
-  settings.ini                       hotkeys, overlay position/size/opacity, last context
   contexts/Dragon Age Inquisition/
     _now.md                          current state (- [ ] / - [x] items)
     dorian.md                        one page per tag
     tools.json                       this game's tools
-  running.json                       tools started by Familiar that are running
+  .trash/                            deleted pages, if the system trash isn't available
 ```
 
-Familiar's own log is kept apart, in `~/.local/state/familiar/familiar.log`
-(with `familiar.log.1`, the previous one): about 1 MB each, so about 2 MB at
-most. With `--data`, `FAMILIAR_DATA` or a dev build, it goes to `logs/` inside
-that data folder instead.
+What belongs to this computer rather than to your notes is kept apart, so a
+notes folder you sync between computers carries only notes:
+
+```
+~/.config/familiar/settings.ini      hotkeys, overlay position/size/opacity,
+                                     last game, where the notes folder is
+~/.local/state/familiar/
+  running.json                       tools started by Familiar that are running
+  familiar.log                       Familiar's own log
+```
+
+The log rotates to `familiar.log.1` at about 1 MB, so it takes about 2 MB at
+most. Earlier versions kept `settings.ini` and `running.json` in the notes
+folder; Familiar moves them to their new places on its first start.
+
+With `--data`, `FAMILIAR_DATA` or a dev build, everything is kept inside that
+one folder instead: notes, `settings.ini`, `running.json` and the log (in
+`logs/`). Such a run never touches the standard folders.
 
 What tools print is not kept: tools can outlive Familiar, and a file of their
 output could grow without limit. To find out why a tool misbehaves, turn on
@@ -132,6 +146,22 @@ without asking.
   hotkey off. Changes apply immediately. If another app already uses a key
   combination, you're told and nothing changes.
 - **Overlay background opacity**, with a live preview.
+- **Record what tools print**: see Tools above.
+- **Notes folder:** where your notes are, and **Move…** to put them
+  elsewhere, for example in a folder you sync between computers. If you pick a
+  folder with other files in it, the notes go in a `Familiar` folder inside
+  it. Familiar copies the notes, checks every file of the copy, removes the
+  originals (only those whose copy is identical), and restarts; tools keep
+  running. If the copy fails, nothing changes. Picking a folder that already
+  has Familiar notes switches to those instead, leaving the current ones where
+  they are. Not available with `--data`, `FAMILIAR_DATA` or a dev build.
+- **Applications menu** (Linux): add Familiar to your desktop's applications
+  menu, or remove it again. The entry starts the copy of Familiar you added it
+  from (the AppImage, when running from one). If you move or rename that
+  AppImage, the entry follows it the next time you start it from its new
+  place. If the menu starts a different copy, Settings says which and offers
+  to switch. The entry is `~/.local/share/applications/familiar.desktop`, with
+  its icon in `~/.local/share/icons/hicolor/256x256/apps/familiar.png`.
 
 ## Hotkeys (Linux, X11)
 
@@ -155,7 +185,7 @@ Each command goes to the running instance, starting it if needed. For example,
 pre-launch script, or bound to a desktop shortcut.
 
 Data folder: `--data`, else `$FAMILIAR_DATA`, else `devdata/` in the repo for
-dev builds, else `~/.local/share/familiar`.
+dev builds, else the standard folders (see Notes above).
 
 ## Building
 

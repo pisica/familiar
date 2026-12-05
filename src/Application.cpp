@@ -1,12 +1,15 @@
 #include "Application.h"
 
+#include "app/DataFolder.h"
 #include "app/Logging.h"
 #include "app/ToolLauncher.h"
+#include "platform/MenuEntry.h"
 #include "platform/WindowFocus.h"
 #include "ui/AppIcon.h"
 #include "ui/AppMenu.h"
 #include "ui/ContextDialogs.h"
 #include "ui/DebugCapture.h"
+#include "ui/ErrorMessage.h"
 #include "ui/MainWindow.h"
 #include "ui/Overlay.h"
 #include "ui/QuickNoteBar.h"
@@ -15,7 +18,11 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QFileDialog>
 #include <QFileInfo>
+#include <QMessageBox>
+#include <QProcess>
+#include <QPushButton>
 #include <QScreen>
 #include <QSystemTrayIcon>
 #include <QTimer>
@@ -66,19 +73,20 @@ QString addedNoteMessage(const AddedNote &added)
 
 } // namespace
 
-Application::Application(const QString &dataDir, QObject *parent)
+Application::Application(const Paths &paths, QObject *parent)
     : QObject(parent),
-      m_dataDir(dataDir),
-      m_settings(dataDir + u"/settings.ini"_s),
-      m_notes(dataDir),
+      m_paths(paths),
+      m_settings(paths.settingsFile()),
+      m_notes(paths.dataDir),
       m_tools(m_notes),
-      m_runner(dataDir),
+      m_runner(paths.stateDir),
       m_hotkeys(m_settings),
-      m_server(dataDir),
+      m_server(paths.configDir),
       m_overlay(std::make_unique<ui::Overlay>()),
       m_quickNoteBar(std::make_unique<ui::QuickNoteBar>())
 {
     QDir().mkpath(m_notes.contextsDir());
+    followMovedProgram();
 
     m_menu = std::make_unique<ui::AppMenu>(m_notes, m_runner, [this] {
         return ui::AppMenu::State{
@@ -362,6 +370,17 @@ void Application::showDebugDialogs()
     quitInteractively();
 }
 
+// The user moved or renamed the AppImage their applications-menu entry starts:
+// point the entry at where it is now.
+void Application::followMovedProgram()
+{
+    const QString program = platform::currentProgram();
+    if (auto followed = platform::followMovedProgram(program, ui::appIconImage()); !followed)
+        qCWarning(lcApp).noquote() << followed.error();
+    else if (*followed)
+        qCInfo(lcApp) << "The applications menu entry now starts" << program;
+}
+
 void Application::showSettings()
 {
     ui::SettingsDialog::Values current;
@@ -369,6 +388,8 @@ void Application::showSettings()
     current.overlayOpacity = m_settings.overlayOpacity();
     current.recordToolOutput = m_runner.recordsOutput();
     current.canRecordToolOutput = ToolRunner::canRecordOutput();
+    current.dataFolder = m_paths.dataDir;
+    current.dataFolderFixed = m_paths.dataDirFixed;
 
     // While the dialog is open the hotkeys are released, so pressing them records
     // them in the key fields instead of triggering their actions.
@@ -387,6 +408,13 @@ void Application::showSettings()
     ui::SettingsDialog dialog(current, apply, parent);
     connect(&dialog, &ui::SettingsDialog::overlayOpacityPreviewed, m_overlay.get(),
             &ui::Overlay::setBackgroundOpacity);
+    bool restartNow = false;
+    connect(&dialog, &ui::SettingsDialog::moveDataFolderRequested, this, [&] {
+        if (moveDataFolder(&dialog)) {
+            restartNow = true;
+            dialog.reject();
+        }
+    });
     dialog.show();
     platform::activateWindow(dialog.winId());
     ui::debug::captureLater(&dialog, u"settings.png"_s, 400ms, [&dialog] { dialog.reject(); });
@@ -396,6 +424,87 @@ void Application::showSettings()
         for (const QString &problem : m_hotkeys.applySaved())
             qCWarning(lcHotkeys).noquote() << problem;
     }
+    if (restartNow)
+        restart();
+}
+
+bool Application::moveDataFolder(QWidget *parent)
+{
+    const QString title = tr("Notes folder");
+    const QString current = m_paths.dataDir;
+    const QString chosen = QFileDialog::getExistingDirectory(
+        parent, tr("Choose where to keep your notes"), QFileInfo(current).absolutePath());
+    if (chosen.isEmpty())
+        return false;
+    const QString target = dataFolderIn(chosen);
+    if (QDir::cleanPath(target) == QDir::cleanPath(current))
+        return false;
+
+    const auto ask = [&](const QString &question, const QString &details, const QString &yes) {
+        QMessageBox box(QMessageBox::Question, title, question, QMessageBox::Cancel, parent);
+        box.setInformativeText(details);
+        QPushButton *confirm = box.addButton(yes, QMessageBox::AcceptRole);
+        box.setDefaultButton(confirm);
+        box.exec();
+        return box.clickedButton() == confirm;
+    };
+    const auto remember = [&] {
+        m_settings.setDataFolder(QDir::cleanPath(target) == QDir::cleanPath(defaultDataDir())
+                                     ? QString()
+                                     : target);
+    };
+
+    switch (folderContents(target)) {
+    case FolderContents::Other:
+        ui::showError(parent, title,
+                      tr("%1 already has other files in it. Choose an empty folder.").arg(target));
+        return false;
+    case FolderContents::Familiar:
+        // E.g. a synced folder with the notes from another computer.
+        if (!ask(tr("Use the notes in %1?").arg(target),
+                 tr("That folder already has Familiar notes. Your current notes stay where they "
+                    "are, in %1. Familiar restarts to switch.")
+                     .arg(current),
+                 tr("Use Those Notes")))
+            return false;
+        remember();
+        qCInfo(lcApp) << "Switched to the notes in" << target << "leaving" << current;
+        return true;
+    case FolderContents::Nothing:
+        break;
+    }
+
+    if (!ask(tr("Move your notes to %1?").arg(target),
+             tr("Familiar copies them there, checks the copy, removes them from %1, and "
+                "restarts.")
+                 .arg(current),
+             tr("Move")))
+        return false;
+    if (m_mainWindow)
+        m_mainWindow->saveEdits();
+    if (auto copied = copyDataFolder(current, target); !copied) {
+        ui::showError(parent, title, copied.error());
+        return false;
+    }
+    remember();
+    qCInfo(lcApp) << "Moved the notes from" << current << "to" << target;
+    if (auto removed = removeCopiedDataFolder(current, target); !removed)
+        ui::showError(parent, title, removed.error());
+    return true;
+}
+
+void Application::restart()
+{
+    m_restarting = true;
+    m_server.close(); // so the new instance doesn't hand its request to this one
+    const QString program = platform::currentProgram();
+    qCInfo(lcApp) << "Restarting";
+    if (!QProcess::startDetached(program, {u"main"_s}))
+        ui::showError(nullptr, tr("Restart"),
+                      tr("Familiar could not start again by itself. Start it from your "
+                         "applications menu or %1.")
+                          .arg(program));
+    QCoreApplication::quit();
 }
 
 // --- Quitting -----------------------------------------------------------------
@@ -427,15 +536,20 @@ void Application::quitInteractively()
 void Application::onAboutToQuit()
 {
     if (m_mainWindow) {
-        m_mainWindow->saveEdits();
+        // When restarting, edits were saved before the notes moved: saving
+        // now would write into the old folder.
+        if (!m_restarting)
+            m_mainWindow->saveEdits();
         if (m_mainWindow->isVisible())
             m_mainWindow->saveWindowState();
     }
+    // Restarting leaves tools running; the new instance keeps tracking them.
     // Quitting without asking (`familiar quit`, logging out): apply each tool's
     // "Stop when Familiar quits" option as configured.
-    if (!m_toolsStoppedForQuit)
+    if (!m_toolsStoppedForQuit && !m_restarting)
         m_runner.stopAndWait(m_runner.toolsToStopOnQuit(), kQuitGracePeriod);
-    qCInfo(lcApp) << "Quit normally";
+    if (!m_restarting)
+        qCInfo(lcApp) << "Quit normally";
 }
 
 void Application::showError(const QString &message)
