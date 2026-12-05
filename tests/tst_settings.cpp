@@ -25,6 +25,7 @@ private slots:
         }
         QVERIFY(settings.overlayVisible());
         QVERIFY(!settings.overlayPosition());
+        QVERIFY(!settings.overlaySize());
         QVERIFY(settings.currentContext().isEmpty());
         QVERIFY(settings.overlayOpacity() > 0.0 && settings.overlayOpacity() <= 1.0);
     }
@@ -36,6 +37,7 @@ private slots:
             settings.setHotkey(HotkeyAction::QuickNote, QKeySequence(u"Ctrl+Shift+F9"_s));
             settings.setOverlayVisible(false);
             settings.setOverlayPosition({12, 34});
+            settings.setOverlaySize({400, 300});
             settings.setCurrentContext(u"Dragon Age Inquisition"_s);
             settings.setOverlayOpacity(0.5);
         }
@@ -43,6 +45,7 @@ private slots:
         QCOMPARE(settings.hotkey(HotkeyAction::QuickNote), QKeySequence(u"Ctrl+Shift+F9"_s));
         QVERIFY(!settings.overlayVisible());
         QCOMPARE(settings.overlayPosition(), QPoint(12, 34));
+        QCOMPARE(settings.overlaySize(), QSize(400, 300));
         QCOMPARE(settings.currentContext(), u"Dragon Age Inquisition"_s);
         QCOMPARE(settings.overlayOpacity(), 0.5);
     }

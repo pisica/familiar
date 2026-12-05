@@ -8,6 +8,9 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -19,8 +22,9 @@ using namespace std::chrono_literals;
 namespace familiar::ui {
 namespace {
 
-constexpr int kWidth = 320;
 constexpr int kCornerRadius = 8;
+constexpr int kEdgeGrip = 5;    // width of the strips along the right and bottom edges
+constexpr int kCornerGrip = 14; // size of the bottom-right corner grip
 constexpr auto kDefaultMessageDuration = 2500ms;
 constexpr auto kTickFeedbackDelay = 350ms; // the tick stays visible before the item goes
 
@@ -42,6 +46,32 @@ protected:
     }
 };
 
+// A one-line label that ends in "…" when its text doesn't fit, with the
+// whole text as its tooltip.
+class ElidedLabel final : public QLabel {
+public:
+    using QLabel::QLabel;
+
+    void setFullText(const QString &text)
+    {
+        m_fullText = text;
+        setToolTip(text);
+        elide();
+    }
+
+protected:
+    void resizeEvent(QResizeEvent *event) override
+    {
+        QLabel::resizeEvent(event);
+        elide();
+    }
+
+private:
+    void elide() { setText(fontMetrics().elidedText(m_fullText, Qt::ElideRight, width())); }
+
+    QString m_fullText;
+};
+
 QToolButton *headerButton(const QString &text, const QString &toolTip, QWidget *parent)
 {
     auto *button = new QToolButton(parent);
@@ -54,11 +84,98 @@ QToolButton *headerButton(const QString &text, const QString &toolTip, QWidget *
 void clearLayout(QLayout *layout)
 {
     while (QLayoutItem *item = layout->takeAt(0)) {
-        if (QWidget *widget = item->widget())
+        if (QWidget *widget = item->widget()) {
+            widget->hide(); // until it goes, it would show where it was
             widget->deleteLater();
+        }
         delete item;
     }
 }
+
+// An invisible strip along an edge of the overlay (or its corner) that
+// resizes it when dragged. The overlay bypasses the window manager, so it
+// can't offer this itself.
+class ResizeHandle final : public QWidget {
+public:
+    std::function<void()> onFinished;
+
+    ResizeHandle(Qt::Edges edges, QWidget *window) : QWidget(window), m_edges(edges)
+    {
+        const bool corner = edges == (Qt::RightEdge | Qt::BottomEdge);
+        setCursor(corner                        ? Qt::SizeFDiagCursor
+                  : edges & Qt::RightEdge ? Qt::SizeHorCursor
+                                                : Qt::SizeVerCursor);
+        setToolTip(corner ? tr("Drag to resize") : QString());
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override
+    {
+        if (event->button() != Qt::LeftButton)
+            return;
+        m_start = event->globalPosition().toPoint();
+        m_startSize = window()->size();
+        m_dragging = true;
+        event->accept();
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override
+    {
+        if (!m_dragging)
+            return;
+        const QPoint delta = event->globalPosition().toPoint() - m_start;
+        QSize size = m_startSize;
+        if (m_edges & Qt::RightEdge)
+            size.rwidth() += delta.x();
+        if (m_edges & Qt::BottomEdge)
+            size.rheight() += delta.y();
+        if (const QScreen *screen = window()->screen())
+            size = size.boundedTo(screen->availableGeometry().size());
+        window()->resize(size.expandedTo(window()->minimumSize()));
+        event->accept();
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        if (!m_dragging || event->button() != Qt::LeftButton)
+            return;
+        m_dragging = false;
+        if (onFinished)
+            onFinished();
+        event->accept();
+    }
+
+    void paintEvent(QPaintEvent *) override
+    {
+        if (m_edges != (Qt::RightEdge | Qt::BottomEdge))
+            return;
+        // Three short diagonal lines, faint, so the corner reads as a grip.
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(QColor(255, 255, 255, underMouse() || m_dragging ? 140 : 60), 1.2));
+        const QPointF end(width() - 3.5, height() - 3.5);
+        for (const double length : {4.0, 7.5, 11.0})
+            p.drawLine(end - QPointF(length, 0), end - QPointF(0, length));
+    }
+
+    void enterEvent(QEnterEvent *event) override
+    {
+        update();
+        QWidget::enterEvent(event);
+    }
+
+    void leaveEvent(QEvent *event) override
+    {
+        update();
+        QWidget::leaveEvent(event);
+    }
+
+private:
+    Qt::Edges m_edges;
+    QPoint m_start;
+    QSize m_startSize;
+    bool m_dragging = false;
+};
 
 QString overlayStyleSheet()
 {
@@ -70,6 +187,14 @@ QString overlayStyleSheet()
         QToolButton { color: #cfcfcf; border: none; padding: 0 2px; font-size: 13pt; }
         QToolButton:hover { color: #ffffff; }
         QToolButton::menu-indicator { image: none; width: 0; }
+        QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }
+        QScrollBar:vertical { background: transparent; width: 6px; margin: 0; }
+        QScrollBar::handle:vertical {
+            background: rgba(255, 255, 255, 70); border-radius: 3px; min-height: 24px;
+        }
+        QScrollBar::handle:vertical:hover { background: rgba(255, 255, 255, 130); }
+        QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+        QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }
     )"_s.arg(QLatin1StringView(theme::kText), QLatin1StringView(theme::kAccent),
              QLatin1StringView(theme::kMuted));
 }
@@ -84,7 +209,8 @@ Overlay::Overlay(QWidget *parent)
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_ShowWithoutActivating);
     setFocusPolicy(Qt::NoFocus);
-    setFixedWidth(kWidth);
+    setMinimumSize(kMinimumSize);
+    resize(kDefaultSize);
     setStyleSheet(overlayStyleSheet());
 
     auto *root = new QVBoxLayout(this);
@@ -92,8 +218,11 @@ Overlay::Overlay(QWidget *parent)
     root->setSpacing(6);
 
     auto *header = new QHBoxLayout;
-    m_title = new QLabel(this);
-    m_title->setObjectName(u"title"_s);
+    auto *title = new ElidedLabel(this);
+    title->setObjectName(u"title"_s);
+    title->setMinimumWidth(0);
+    title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_title = title;
     auto *mainButton = headerButton(u"☰"_s, tr("Open main window"), this);
     connect(mainButton, &QToolButton::clicked, this, &Overlay::mainWindowRequested);
     m_menuButton = headerButton(u"⚙"_s, tr("Menu"), this);
@@ -103,9 +232,19 @@ Overlay::Overlay(QWidget *parent)
     header->addWidget(m_menuButton);
     root->addLayout(header);
 
-    m_itemsLayout = new QVBoxLayout;
+    // Items wrap to the overlay's width and scroll when they don't fit.
+    auto *items = new QWidget;
+    m_itemsLayout = new QVBoxLayout(items);
+    m_itemsLayout->setContentsMargins(0, 0, 4, 0); // room before the scroll bar
     m_itemsLayout->setSpacing(4);
-    root->addLayout(m_itemsLayout);
+    m_scroll = new QScrollArea(this);
+    m_scroll->setWidget(items);
+    m_scroll->setWidgetResizable(true);
+    m_scroll->setFrameShape(QFrame::NoFrame);
+    m_scroll->setFocusPolicy(Qt::NoFocus);
+    m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_scroll->verticalScrollBar()->setFocusPolicy(Qt::NoFocus);
+    root->addWidget(m_scroll, 1);
 
     auto *footer = new ClickableLabel(this);
     footer->setObjectName(u"footer"_s);
@@ -113,6 +252,13 @@ Overlay::Overlay(QWidget *parent)
     footer->onClick = [this] { emit quickNoteRequested(); };
     m_footer = footer;
     root->addWidget(m_footer);
+
+    for (const Qt::Edges edges : {Qt::Edges(Qt::RightEdge), Qt::Edges(Qt::BottomEdge),
+                                  Qt::RightEdge | Qt::BottomEdge}) {
+        auto *handle = new ResizeHandle(edges, this);
+        handle->onFinished = [this] { emit resized(size()); };
+        m_resizeHandles << handle;
+    }
 
     m_messageTimer.setSingleShot(true);
     connect(&m_messageTimer, &QTimer::timeout, this, &Overlay::showFooterHint);
@@ -125,7 +271,8 @@ Overlay::Overlay(QWidget *parent)
 void Overlay::setContextName(const QString &name)
 {
     m_context = name;
-    m_title->setText(name.isEmpty() ? tr("No game selected") : name);
+    static_cast<ElidedLabel *>(m_title)->setFullText(name.isEmpty() ? tr("No game selected")
+                                                                    : name);
 }
 
 void Overlay::setItems(const QList<NowItem> &openItems)
@@ -138,7 +285,7 @@ void Overlay::setItems(const QList<NowItem> &openItems)
     }
     for (const NowItem &item : openItems)
         m_itemsLayout->addWidget(createItemRow(item));
-    adjustSize();
+    m_itemsLayout->addStretch(1); // items start at the top
 }
 
 QWidget *Overlay::createItemRow(const NowItem &item)
@@ -219,6 +366,20 @@ void Overlay::paintEvent(QPaintEvent *)
     p.setPen(QColor(255, 255, 255, 40));
     p.setBrush(QColor(18, 18, 22, qRound(255 * m_backgroundOpacity)));
     p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), kCornerRadius, kCornerRadius);
+}
+
+void Overlay::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    const int w = width();
+    const int h = height();
+    m_resizeHandles[0]->setGeometry(w - kEdgeGrip, kCornerRadius, kEdgeGrip,
+                                    h - kCornerRadius - kCornerGrip);
+    m_resizeHandles[1]->setGeometry(kCornerRadius, h - kEdgeGrip, w - kCornerRadius - kCornerGrip,
+                                    kEdgeGrip);
+    m_resizeHandles[2]->setGeometry(w - kCornerGrip, h - kCornerGrip, kCornerGrip, kCornerGrip);
+    for (QWidget *handle : std::as_const(m_resizeHandles))
+        handle->raise();
 }
 
 void Overlay::mousePressEvent(QMouseEvent *event)

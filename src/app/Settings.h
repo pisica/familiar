@@ -5,6 +5,7 @@
 #include <QKeySequence>
 #include <QPoint>
 #include <QSettings>
+#include <QSize>
 
 #include <array>
 #include <optional>
@@ -50,6 +51,10 @@ public:
 
     [[nodiscard]] std::optional<QPoint> overlayPosition() const;
     void setOverlayPosition(const QPoint &topLeft);
+
+    // The size the overlay was resized to; none until it has been.
+    [[nodiscard]] std::optional<QSize> overlaySize() const;
+    void setOverlaySize(const QSize &size);
 
     [[nodiscard]] QString currentContext() const;
     void setCurrentContext(const QString &context);

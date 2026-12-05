@@ -1,8 +1,12 @@
 #include "core/NoteStore.h"
 #include "ui/Overlay.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QLabel>
+#include <QMouseEvent>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QTest>
 
@@ -18,6 +22,31 @@ constexpr int kPastTickDelayMs = 600;
 QLabel *labelNextTo(const QCheckBox *box)
 {
     return box->parentWidget()->findChild<QLabel *>();
+}
+
+QList<NowItem> manyItems(int count, const QString &text)
+{
+    QList<NowItem> items;
+    for (int i = 0; i < count; ++i)
+        items << NowItem{.line = i, .done = false, .text = text};
+    return items;
+}
+
+// Drags from the overlay's bottom-right corner by `delta`, like a user would.
+void dragCorner(Overlay &overlay, QPoint delta)
+{
+    QWidget *grip = overlay.childAt(overlay.width() - 3, overlay.height() - 3);
+    QVERIFY(grip);
+    const QPoint local(grip->width() / 2, grip->height() / 2);
+    const QPoint start = grip->mapToGlobal(local);
+    const auto send = [&](QEvent::Type type, QPoint global, Qt::MouseButtons buttons) {
+        QMouseEvent event(type, grip->mapFromGlobal(global), global, global, Qt::LeftButton,
+                          buttons, Qt::NoModifier);
+        QApplication::sendEvent(grip, &event);
+    };
+    send(QEvent::MouseButtonPress, start, Qt::LeftButton);
+    send(QEvent::MouseMove, start + delta, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, start + delta, Qt::NoButton);
 }
 
 } // namespace
@@ -58,6 +87,53 @@ private slots:
         QCOMPARE(checked.size(), 0);
     }
 
+    void longItemsWrapToTheWidth()
+    {
+        m_overlay->resize(Overlay::kMinimumSize.width(), 400);
+        m_overlay->setItems({NowItem{.line = 0, .done = false, .text = u"Short"_s},
+                             NowItem{.line = 1,
+                                     .done = false,
+                                     .text = u"Find the last astrarium in the Hinterlands, "
+                                             "near the Crossroads and the river ford"_s}});
+        m_overlay->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_overlay.get()));
+        const QList<QCheckBox *> boxes = visibleBoxes();
+        QCOMPARE(boxes.size(), 2);
+        QLabel *shortLabel = labelNextTo(boxes[0]);
+        QLabel *longLabel = labelNextTo(boxes[1]);
+        QVERIFY(longLabel->height() >= 2 * shortLabel->height()); // two lines or more, all shown
+        QVERIFY(longLabel->geometry().right() < longLabel->parentWidget()->width());
+        QVERIFY(!scrollBar()->isVisible());
+    }
+
+    void tooManyItemsScroll()
+    {
+        m_overlay->setItems(manyItems(30, u"Saving dragon bone"_s));
+        m_overlay->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_overlay.get()));
+        QCOMPARE(m_overlay->size(), Overlay::kDefaultSize); // doesn't grow with its items
+        QTRY_VERIFY(scrollBar()->isVisible());
+        QVERIFY(scrollBar()->maximum() > 0);
+
+        m_overlay->resize(Overlay::kDefaultSize.width(), 1000);
+        QTRY_VERIFY(!scrollBar()->isVisible()); // they all fit now
+    }
+
+    void dragTheCornerToResize()
+    {
+        m_overlay->show();
+        QVERIFY(QTest::qWaitForWindowExposed(m_overlay.get()));
+        QSignalSpy resized(m_overlay.get(), &Overlay::resized);
+        dragCorner(*m_overlay, {60, 40});
+        const QSize bigger = Overlay::kDefaultSize + QSize(60, 40);
+        QCOMPARE(m_overlay->size(), bigger);
+        QCOMPARE(resized.size(), 1);
+        QCOMPARE(resized[0][0].toSize(), bigger);
+
+        dragCorner(*m_overlay, {-1000, -1000});
+        QCOMPARE(m_overlay->size(), Overlay::kMinimumSize); // never smaller
+    }
+
     void tickingAgainReportsOnce()
     {
         QSignalSpy checked(m_overlay.get(), &Overlay::itemChecked);
@@ -69,6 +145,21 @@ private slots:
     }
 
 private:
+    QList<QCheckBox *> visibleBoxes() const
+    {
+        QList<QCheckBox *> result;
+        for (QCheckBox *box : m_overlay->findChildren<QCheckBox *>()) {
+            if (box->isVisibleTo(m_overlay.get()))
+                result << box;
+        }
+        return result;
+    }
+
+    QScrollBar *scrollBar() const
+    {
+        return m_overlay->findChild<QScrollArea *>()->verticalScrollBar();
+    }
+
     std::unique_ptr<Overlay> m_overlay;
     QCheckBox *m_box = nullptr;
 };

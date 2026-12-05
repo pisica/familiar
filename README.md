@@ -34,7 +34,9 @@ Tags ignore case. Multi-word tags use hyphens (`#war-table`). Typing `#`
 suggests existing tags. Escape cancels the note.
 
 Click an item in the overlay to tick it off. The overlay never takes focus,
-so the game keeps it.
+so the game keeps it. Drag the overlay to move it, and drag its right or bottom
+edge, or the grip in its bottom-right corner, to resize it. Long items wrap,
+and the list scrolls when it doesn't fit.
 
 ## Main window
 
@@ -87,7 +89,7 @@ Data is plain Markdown, one folder per game context:
 
 ```
 ~/.local/share/familiar/
-  settings.ini                       hotkeys, overlay position/opacity, last context
+  settings.ini                       hotkeys, overlay position/size/opacity, last context
   contexts/Dragon Age Inquisition/
     _now.md                          current state (- [ ] / - [x] items)
     dorian.md                        one page per tag

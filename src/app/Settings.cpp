@@ -12,6 +12,7 @@ namespace key {
 constexpr auto kOverlayOpacity = "overlay/opacity";
 constexpr auto kOverlayVisible = "overlay/visible";
 constexpr auto kOverlayPosition = "overlay/position";
+constexpr auto kOverlaySize = "overlay/size";
 constexpr auto kCurrentContext = "context/current";
 constexpr auto kMainGeometry = "mainWindow/geometry";
 constexpr auto kMainSplitter = "mainWindow/splitter";
@@ -108,6 +109,19 @@ std::optional<QPoint> Settings::overlayPosition() const
 void Settings::setOverlayPosition(const QPoint &topLeft)
 {
     m_settings.setValue(key::kOverlayPosition, topLeft);
+}
+
+std::optional<QSize> Settings::overlaySize() const
+{
+    const QSize size = m_settings.value(key::kOverlaySize).toSize();
+    if (!size.isValid() || size.isEmpty())
+        return std::nullopt;
+    return size;
+}
+
+void Settings::setOverlaySize(const QSize &size)
+{
+    m_settings.setValue(key::kOverlaySize, size);
 }
 
 QString Settings::currentContext() const

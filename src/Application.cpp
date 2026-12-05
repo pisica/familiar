@@ -113,6 +113,8 @@ Application::Application(const QString &dataDir, QObject *parent)
     connect(m_overlay.get(), &ui::Overlay::mainWindowRequested, this, &Application::showMainWindow);
     connect(m_overlay.get(), &ui::Overlay::moved, this,
             [this](const QPoint &topLeft) { m_settings.setOverlayPosition(topLeft); });
+    connect(m_overlay.get(), &ui::Overlay::resized, this,
+            [this](const QSize &size) { m_settings.setOverlaySize(size); });
 
     connect(m_quickNoteBar.get(), &ui::QuickNoteBar::submitted, this,
             &Application::submitQuickNote);
@@ -279,13 +281,17 @@ void Application::setOverlayVisible(bool visible)
 
 void Application::placeOverlay()
 {
-    m_overlay->adjustSize();
-    if (const std::optional<QPoint> saved = m_settings.overlayPosition();
-        saved && QGuiApplication::screenAt(*saved)) {
+    const std::optional<QPoint> saved = m_settings.overlayPosition();
+    const QScreen *screen = saved ? QGuiApplication::screenAt(*saved) : nullptr;
+    const QRect available = (screen ? screen : QGuiApplication::primaryScreen())->availableGeometry();
+    m_overlay->resize(m_settings.overlaySize()
+                          .value_or(ui::Overlay::kDefaultSize)
+                          .boundedTo(available.size())
+                          .expandedTo(ui::Overlay::kMinimumSize));
+    if (screen) {
         m_overlay->move(*saved);
         return;
     }
-    const QRect available = QGuiApplication::primaryScreen()->availableGeometry();
     m_overlay->move(available.right() - m_overlay->width() - kOverlayScreenMargin,
                     available.top() + kOverlayScreenMargin);
 }
