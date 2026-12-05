@@ -156,15 +156,21 @@ QWidget *Overlay::createItemRow(const NowItem &item)
     layout->addWidget(box, 0, Qt::AlignTop);
     layout->addWidget(label, 1);
 
-    connect(box, &QCheckBox::toggled, this, [this, context = m_context, item, label](bool checked) {
-        if (!checked)
-            return;
-        QFont font = label->font();
-        font.setStrikeOut(true);
-        label->setFont(font);
-        QTimer::singleShot(kTickFeedbackDelay, this,
-                           [this, context, item] { emit itemChecked(context, item); });
-    });
+    connect(box, &QCheckBox::toggled, this,
+            [this, context = m_context, item, label, box](bool checked) {
+                QFont font = label->font();
+                font.setStrikeOut(checked);
+                label->setFont(font);
+                if (!checked)
+                    return;
+                // Unticking before the delay is up keeps the item.
+                QTimer::singleShot(kTickFeedbackDelay, box, [this, context, item, box] {
+                    if (!box->isChecked() || !box->isEnabled())
+                        return; // unticked, or already sent by an earlier tick
+                    box->setEnabled(false);
+                    emit itemChecked(context, item);
+                });
+            });
     return row;
 }
 

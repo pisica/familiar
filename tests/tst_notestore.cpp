@@ -12,6 +12,7 @@ using familiar::AddedNote;
 using familiar::NoteStore;
 using familiar::NowItem;
 using familiar::PageInfo;
+using familiar::PageMatch;
 using familiar::Result;
 
 namespace {
@@ -178,6 +179,58 @@ private slots:
         QCOMPARE(*m_store->clearDoneItems(kGame), 0);
     }
 
+    void untickItems()
+    {
+        QVERIFY(m_store->writePage(kGame, NoteStore::kCurrentStateSlug, u"# Now\n\n- [x] done"_s));
+        QVERIFY(m_store->setItemDone(kGame, m_store->currentState(kGame).first(), false));
+        QCOMPARE(readAll(m_store->currentStateFile(kGame)), u"# Now\n\n- [ ] done\n"_s);
+    }
+
+    void addItemsAsWritten()
+    {
+        QVERIFY(m_store->addItem(kGame, u"  Ask #dorian about\nthe amulet  "_s));
+        // One line, tags not read: it stays in the current state.
+        QCOMPARE(readAll(m_store->currentStateFile(kGame)),
+                 u"# Now\n\n- [ ] Ask #dorian about the amulet\n"_s);
+        QVERIFY(m_store->pages(kGame).isEmpty());
+        QVERIFY(!m_store->addItem(kGame, u"   "_s));
+        QVERIFY(!m_store->addItem(u"missing"_s, u"x"_s));
+    }
+
+    void editItemText()
+    {
+        QVERIFY(m_store->writePage(kGame, NoteStore::kCurrentStateSlug,
+                                   u"# Now\n\n  * [X] Saving dragn bone\n- [ ] open"_s));
+        const NowItem item = m_store->currentState(kGame).first();
+        QVERIFY(m_store->setItemText(kGame, item, u" Saving dragon bone\n"_s));
+        // Indent, marker and tick are kept; the text is one line.
+        QCOMPARE(readAll(m_store->currentStateFile(kGame)),
+                 u"# Now\n\n  * [X] Saving dragon bone\n- [ ] open\n"_s);
+        QVERIFY(!m_store->setItemText(kGame, item, u"stale"_s)); // the text changed since
+        const NowItem edited = m_store->currentState(kGame).first();
+        QVERIFY(!m_store->setItemText(kGame, edited, u"  "_s)); // never empty
+        QCOMPARE(m_store->currentState(kGame).first().text, u"Saving dragon bone"_s);
+    }
+
+    void deleteItems()
+    {
+        QVERIFY(m_store->writePage(kGame, NoteStore::kCurrentStateSlug,
+                                   u"# Now\n\n- [ ] one\n- [x] two\n- [ ] three"_s));
+        const NowItem two = m_store->currentState(kGame)[1];
+        QVERIFY(m_store->deleteItem(kGame, two));
+        QCOMPARE(readAll(m_store->currentStateFile(kGame)), u"# Now\n\n- [ ] one\n- [ ] three\n"_s);
+        QVERIFY(!m_store->deleteItem(kGame, two)); // already gone: line 3 is "three" now
+    }
+
+    void countUnreadableLines()
+    {
+        QVERIFY(m_store->writePage(kGame, NoteStore::kCurrentStateSlug,
+                                   u"# Now\n\n- [ ] item\n\nfree text\n## Heading\n1. [ ] numbered"_s));
+        QCOMPARE(m_store->unreadableLineCount(kGame), 3);
+        QVERIFY(m_store->addNote(kGame, u"x"_s));
+        QCOMPARE(m_store->unreadableLineCount(kGame), 3); // items don't count
+    }
+
     // --- Pages -----------------------------------------------------------------
 
     void createRenameMergeDeletePages()
@@ -228,6 +281,86 @@ private slots:
         QCOMPARE(m_store->readPage(kGame, u"notes"_s), u"# Notes\n\nfree text\n"_s);
         QCOMPARE(m_store->pageTitle(kGame, u"notes"_s), u"Notes"_s);
         QVERIFY(!m_store->writePage(u"missing"_s, u"notes"_s, u"x"_s));
+    }
+
+    // --- Search ------------------------------------------------------------------
+
+    void searchFindsPagesByTextIgnoringCase()
+    {
+        QVERIFY(m_store->createPage(kGame, u"dorian"_s));
+        QVERIFY(m_store->createPage(kGame, u"builds"_s));
+        QVERIFY(m_store->writePage(
+            kGame, u"dorian"_s, u"# dorian\n\nSpirit Blade first.\nThen spirit blade again.\n"_s));
+        QVERIFY(m_store->writePage(kGame, u"builds"_s, u"# builds\n\nUse Spirit Blade.\n"_s));
+
+        const QList<PageMatch> matches = m_store->searchPages(kGame, u"  SPIRIT blade "_s);
+        QCOMPARE(matches.size(), 2);
+        QCOMPARE(matches[0].slug, u"dorian"_s); // most matches first
+        QCOMPARE(matches[0].count, 2);
+        QCOMPARE(matches[0].snippet, u"Spirit Blade first."_s);
+        QCOMPARE(matches[1].slug, u"builds"_s);
+        QCOMPARE(matches[1].count, 1);
+    }
+
+    void searchLooksThroughMarkdownMarks()
+    {
+        QVERIFY(m_store->createPage(kGame, u"dorian"_s));
+        QVERIFY(m_store->writePage(kGame, u"dorian"_s,
+                                   u"# dorian\n- **Spirit** Blade first\n- `Spirit` _Blade_\n"_s));
+        const QList<PageMatch> matches = m_store->searchPages(kGame, u"spirit blade"_s);
+        QCOMPARE(matches.size(), 1);
+        QCOMPARE(matches[0].count, 2);
+        QCOMPARE(matches[0].snippet, u"Spirit Blade first"_s);
+    }
+
+    void searchMatchesTitlesWithoutSnippet()
+    {
+        QVERIFY(m_store->createPage(kGame, u"dorian"_s));
+        const QList<PageMatch> matches = m_store->searchPages(kGame, u"dor"_s);
+        QCOMPARE(matches.size(), 1);
+        QCOMPARE(matches[0].title, u"dorian"_s);
+        QCOMPARE(matches[0].count, 1);
+        QVERIFY(matches[0].snippet.isEmpty());
+    }
+
+    void searchIncludesTheCurrentState()
+    {
+        QVERIFY(m_store->addNote(kGame, u"Saving dragon bone"_s));
+        const QList<PageMatch> matches = m_store->searchPages(kGame, u"dragon"_s);
+        QCOMPARE(matches.size(), 1);
+        QCOMPARE(matches[0].slug, NoteStore::kCurrentStateSlug);
+    }
+
+    void searchSnippetIsShortened()
+    {
+        QVERIFY(m_store->createPage(kGame, u"lore"_s));
+        const QString longLine = QString(100, u'a') + u" needle "_s + QString(100, u'b');
+        QVERIFY(m_store->writePage(kGame, u"lore"_s, u"# lore\n"_s + longLine));
+        const QString snippet = m_store->searchPages(kGame, u"needle"_s).value(0).snippet;
+        QVERIFY(snippet.startsWith(u'…'));
+        QVERIFY(snippet.endsWith(u'…'));
+        QVERIFY(snippet.contains(u"needle"_s));
+        QVERIFY(snippet.size() < 110);
+    }
+
+    void searchSnippetsReadAsText()
+    {
+        QVERIFY(m_store->createPage(kGame, u"skills"_s));
+        QVERIFY(m_store->writePage(
+            kGame, u"skills"_s,
+            u"# skills\n| 1 | Spirit Blade | Use it |\n- [ ] **Fade** Shield\n"_s));
+        QCOMPARE(m_store->searchPages(kGame, u"spirit"_s).value(0).snippet,
+                 u"1 · Spirit Blade · Use it"_s);
+        QCOMPARE(m_store->searchPages(kGame, u"shield"_s).value(0).snippet, u"Fade Shield"_s);
+        // A search for Markdown itself still shows where it is.
+        QCOMPARE(m_store->searchPages(kGame, u"**fade"_s).value(0).snippet,
+                 u"- [ ] **Fade** Shield"_s);
+    }
+
+    void emptySearchFindsNothing()
+    {
+        QVERIFY(m_store->createPage(kGame, u"dorian"_s));
+        QVERIFY(m_store->searchPages(kGame, u"  "_s).isEmpty());
     }
 };
 

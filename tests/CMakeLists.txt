@@ -15,7 +15,13 @@ familiar_add_test(tst_command SOURCES tst_command.cpp LIBRARIES familiar_app)
 familiar_add_test(tst_settings SOURCES tst_settings.cpp LIBRARIES familiar_app)
 familiar_add_test(tst_hotkeymanager SOURCES tst_hotkeymanager.cpp LIBRARIES familiar_app)
 familiar_add_test(tst_contextwatcher SOURCES tst_contextwatcher.cpp LIBRARIES familiar_app)
+familiar_add_test(tst_pasteconversion SOURCES tst_pasteconversion.cpp LIBRARIES familiar_ui)
+familiar_add_test(tst_pageview SOURCES tst_pageview.cpp LIBRARIES familiar_ui)
+familiar_add_test(tst_pagespanel SOURCES tst_pagespanel.cpp LIBRARIES familiar_ui)
+familiar_add_test(tst_pageeditor SOURCES tst_pageeditor.cpp LIBRARIES familiar_ui)
 familiar_add_test(tst_quitdialog SOURCES tst_quitdialog.cpp LIBRARIES familiar_ui)
+familiar_add_test(tst_overlay SOURCES tst_overlay.cpp LIBRARIES familiar_ui)
+familiar_add_test(tst_currentstateview SOURCES tst_currentstateview.cpp LIBRARIES familiar_ui)
 
 # Starts real processes (`sleep`), like the process backend it tests.
 if(UNIX AND NOT APPLE)

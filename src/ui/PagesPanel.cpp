@@ -7,11 +7,13 @@
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QLocale>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QShortcut>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
@@ -28,7 +30,21 @@ PagesPanel::PagesPanel(NoteStore &notes, QWidget *parent) : QWidget(parent), m_n
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(sectionLabel(tr("PAGES"), this));
 
+    m_search = new QLineEdit(this);
+    m_search->setPlaceholderText(tr("Search pages"));
+    m_search->setClearButtonEnabled(true);
+    connect(m_search, &QLineEdit::textChanged, this, [this] {
+        reload();
+        emit searchChanged(searchText());
+    });
+    auto *clearSearch = new QShortcut(QKeySequence(Qt::Key_Escape), m_search);
+    clearSearch->setContext(Qt::WidgetShortcut);
+    connect(clearSearch, &QShortcut::activated, m_search, &QLineEdit::clear);
+    layout->addWidget(m_search);
+
     m_list = new QListWidget(this);
+    m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); // long snippets end in "…"
+    m_list->setTextElideMode(Qt::ElideRight);
     m_list->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_list, &QListWidget::customContextMenuRequested, this, &PagesPanel::showPageMenu);
     connect(m_list, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *current) {
@@ -49,6 +65,7 @@ void PagesPanel::setContext(const QString &context)
 {
     m_context = context;
     m_selectedSlug.clear();
+    m_search->clear(); // also reloads
     reload();
     if (!context.isEmpty())
         select(NoteStore::kCurrentStateSlug);
@@ -59,12 +76,21 @@ QString PagesPanel::selectedSlug() const
     return m_selectedSlug;
 }
 
+QString PagesPanel::searchText() const
+{
+    return m_search->text().trimmed();
+}
+
 void PagesPanel::reload()
 {
     const QSignalBlocker blocker(m_list);
     m_list->clear();
     if (m_context.isEmpty())
         return;
+    if (!searchText().isEmpty()) {
+        showSearchResults();
+        return;
+    }
 
     auto *currentState = new QListWidgetItem(
         tr("★  Current state   (%1)").arg(m_notes.openItemCount(m_context)), m_list);
@@ -84,6 +110,29 @@ void PagesPanel::reload()
     for (int row = 0; row < m_list->count(); ++row) {
         if (m_list->item(row)->data(kSlugRole).toString() == m_selectedSlug)
             m_list->setCurrentRow(row);
+    }
+}
+
+void PagesPanel::showSearchResults()
+{
+    const QList<PageMatch> matches = m_notes.searchPages(m_context, searchText());
+    if (matches.isEmpty()) {
+        auto *none = new QListWidgetItem(tr("No pages match"), m_list);
+        none->setFlags(Qt::NoItemFlags);
+        return;
+    }
+    for (const PageMatch &match : matches) {
+        const QString name = match.slug == NoteStore::kCurrentStateSlug ? u"★  "_s + match.title
+                                                                        : u"#"_s + match.title;
+        QString text = name + u"   "_s
+            + (match.count == 1 ? tr("(1 match)") : tr("(%1 matches)").arg(match.count));
+        if (!match.snippet.isEmpty())
+            text += u"\n      "_s + match.snippet;
+        auto *item = new QListWidgetItem(text, m_list);
+        item->setData(kSlugRole, match.slug);
+        item->setToolTip(match.snippet);
+        if (match.slug == m_selectedSlug)
+            m_list->setCurrentItem(item);
     }
 }
 

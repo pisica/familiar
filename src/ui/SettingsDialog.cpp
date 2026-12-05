@@ -57,6 +57,7 @@ SettingsDialog::SettingsDialog(const Values &current, ApplyFunction apply, QWidg
                                   "has focus. Clear a field to turn that hotkey off."),
                                keys);
     keyHint->setWordWrap(true);
+    keyHint->setContentsMargins(0, 6, 0, 8);
     keyHint->setStyleSheet(theme::textColor(theme::kMuted));
     keyForm->addRow(keyHint);
     auto *defaults = new QPushButton(tr("Restore defaults"), keys);

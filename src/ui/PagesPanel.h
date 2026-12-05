@@ -2,6 +2,7 @@
 
 #include <QWidget>
 
+class QLineEdit;
 class QListWidget;
 
 namespace familiar {
@@ -12,6 +13,7 @@ namespace familiar::ui {
 
 // The selected game's pages: the current state pinned first, then one page per
 // tag. Selecting a page opens it; the context menu renames, merges and deletes.
+// Typing in the search box lists only the pages whose name or text matches.
 class PagesPanel final : public QWidget {
     Q_OBJECT
 
@@ -23,6 +25,7 @@ public:
     // Refreshes titles and counts, keeping the selection.
     void reload();
     [[nodiscard]] QString selectedSlug() const;
+    [[nodiscard]] QString searchText() const;
 
 signals:
     void pageSelected(const QString &slug);
@@ -31,9 +34,12 @@ signals:
     void aboutToModifyPages();
     void clearDoneRequested();
     void statusMessage(const QString &message);
+    // The search text changed (empty when the search is cleared).
+    void searchChanged(const QString &text);
 
 private:
     void select(const QString &slug);
+    void showSearchResults();
     void showPageMenu(const QPoint &position);
     void createPage();
     void renamePage(const QString &slug, const QString &title);
@@ -43,6 +49,7 @@ private:
     NoteStore &m_notes;
     QString m_context;
     QString m_selectedSlug;
+    QLineEdit *m_search = nullptr;
     QListWidget *m_list = nullptr;
 };
 

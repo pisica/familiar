@@ -11,7 +11,7 @@ namespace {
 
 const QRegularExpression kHeading(u"^#{1,6}\\s.*$"_s);
 const QRegularExpression kChecklist(u"^(\\s*[-*]\\s+)(\\[([ xX])\\])"_s);
-const QRegularExpression kBullet(u"^\\s*([-*]|\\d+\\.)\\s"_s);
+const QRegularExpression kBullet(u"^\\s*([-*]|\\d{1,3}\\.)\\s"_s);
 const QRegularExpression kTag(u"(?<![\\w#])#\\p{L}[\\p{L}\\p{N}_-]*"_s,
                               QRegularExpression::UseUnicodePropertiesOption);
 const QRegularExpression kBold(u"\\*\\*[^*]+\\*\\*"_s);

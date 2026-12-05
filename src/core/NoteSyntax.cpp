@@ -93,4 +93,21 @@ std::optional<QString> parseHeader(const QString &line)
     return line.mid(2).trimmed();
 }
 
+QRegularExpression searchPattern(const QString &query)
+{
+    const QString needle = query.simplified();
+    if (needle.isEmpty())
+        return QRegularExpression(u"(?!)"_s); // matches nothing
+    const QString marks = u"[*_`~]*"_s;
+    QString pattern;
+    for (const QChar c : needle) {
+        if (!pattern.isEmpty())
+            pattern += marks;
+        pattern += c == u' ' ? u"[ \\t\\x{00a0}]+"_s : QRegularExpression::escape(QString(c));
+    }
+    return QRegularExpression(pattern,
+                              QRegularExpression::CaseInsensitiveOption
+                                  | QRegularExpression::UseUnicodePropertiesOption);
+}
+
 } // namespace familiar::syntax

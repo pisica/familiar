@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QRegularExpression>
 #include <QString>
 #include <QStringList>
 
@@ -41,5 +42,11 @@ struct ChecklistLine {
 
 // The title in a "# Title" header, if `line` is one.
 [[nodiscard]] std::optional<QString> parseHeader(const QString &line);
+
+// Matches `query` in page text, ignoring case and Markdown emphasis marks:
+// "spirit blade" matches "Spirit Blade", "**Spirit** Blade" and
+// "`Spirit` _Blade_". Spaces match any run of spaces. Invalid (never matches)
+// for a query that is empty or only whitespace.
+[[nodiscard]] QRegularExpression searchPattern(const QString &query);
 
 } // namespace familiar::syntax

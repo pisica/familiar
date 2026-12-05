@@ -90,6 +90,28 @@ private slots:
         QVERIFY(!familiar::syntax::parseHeader(u"## Sub"_s));
         QVERIFY(!familiar::syntax::parseHeader(u"text"_s));
     }
+
+    void searchIgnoresCaseAndMarkdownMarks()
+    {
+        const QRegularExpression pattern = familiar::syntax::searchPattern(u" Spirit   blade "_s);
+        for (const QString &text : {u"spirit blade"_s, u"**Spirit** Blade"_s, u"`Spirit` _Blade_"_s,
+                                    u"~~Spirit~~ **Blade**"_s, u"Spirit\u00a0Blade"_s})
+            QVERIFY2(pattern.match(text).hasMatch(), qPrintable(text));
+        QVERIFY(!pattern.match(u"Spiritblade"_s).hasMatch());
+        QVERIFY(!pattern.match(u"Spirit Shield"_s).hasMatch());
+    }
+
+    void searchTreatsQueryCharactersLiterally()
+    {
+        const QRegularExpression pattern = familiar::syntax::searchPattern(u"5% (max)"_s);
+        QVERIFY(pattern.match(u"Up to 5% (max)"_s).hasMatch());
+        QVERIFY(!pattern.match(u"5x max"_s).hasMatch());
+    }
+
+    void emptySearchMatchesNothing()
+    {
+        QVERIFY(!familiar::syntax::searchPattern(u"  "_s).match(u"anything"_s).hasMatch());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestNoteSyntax)

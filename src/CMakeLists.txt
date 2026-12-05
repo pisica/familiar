@@ -64,12 +64,15 @@ add_library(familiar_ui STATIC
     ui/AppIcon.cpp ui/AppIcon.h
     ui/AppMenu.cpp ui/AppMenu.h
     ui/ContextDialogs.cpp ui/ContextDialogs.h
+    ui/CurrentStateView.cpp ui/CurrentStateView.h
     ui/DebugCapture.cpp ui/DebugCapture.h
     ui/MainWindow.cpp ui/MainWindow.h
     ui/MarkdownHighlighter.cpp ui/MarkdownHighlighter.h
     ui/Overlay.cpp ui/Overlay.h
     ui/PageEditor.cpp ui/PageEditor.h
     ui/PagesPanel.cpp ui/PagesPanel.h
+    ui/PageView.cpp ui/PageView.h
+    ui/PasteConversion.cpp ui/PasteConversion.h
     ui/QuickNoteBar.cpp ui/QuickNoteBar.h
     ui/QuitDialog.cpp ui/QuitDialog.h
     ui/SettingsDialog.cpp ui/SettingsDialog.h

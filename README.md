@@ -61,10 +61,27 @@ Open it with ☰ on the overlay, Ctrl+Alt+M, or `familiar main`.
   - tools removed while running
 
   Renaming a game keeps its running tools tracked.
-- **Pages**: the current state is pinned at the top, then one page per tag.
-  Select a page to edit it as Markdown. Changes save automatically.
+- **Current state** is pinned at the top of the pages, and shows as a
+  checklist: tick or untick an item with its checkbox, click its text to fix
+  or reword it (Enter saves, Escape cancels), and hover it for ✕ to delete it.
+  The field at the bottom adds an item. Ticked items stay, crossed out, until
+  **Clear done items** removes them; the overlay only shows the open ones.
+  Lines in `_now.md` that aren't checklist items (from editing the file by
+  hand) are kept as they are but not shown, and a note says how many there are.
+- **Pages**: one page per tag. Pages open formatted, with tables, headings, lists and clickable links.
+  **Edit** switches to the Markdown text and **View** switches back. Changes
+  save automatically. The formatted view keeps text laid out as typed: every
+  line break, blank line and indent shows, and only `#` headings, `- ` / `1. `
+  lists and `|` tables change how text looks.
+  Pasting from a web page keeps its paragraphs, line breaks, lists, tables
+  (as `| a | b |` rows) and links; images and styling are dropped. Ctrl+Shift+V
+  pastes plain text unchanged. Some sites (AI chat answers, for one) copy
+  everything as a single line: use their own Copy button instead.
   Right-click a page to rename it, merge it into another page or delete it.
-  **Clear done items** removes ticked items from the current state.
+  The search box above the list shows only the pages whose name or text
+  contains what you type, with the number of matches and a snippet. Opening a
+  result highlights every match and scrolls to the first (in the current
+  state, the matching items). Escape or ✕ clears it.
 
 Data is plain Markdown, one folder per game context:
 

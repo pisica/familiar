@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QRegularExpression>
 
 #include <algorithm>
 
@@ -35,10 +36,68 @@ QString titleFromFile(const QString &path, const QString &fallback)
     return h >= 0 ? *syntax::parseHeader(lines[h]) : fallback;
 }
 
+// Item text as stored: one line, without surrounding spaces.
+QString oneLine(QString text)
+{
+    text.replace(u"\r\n"_s, u" "_s);
+    text.replace(u'\r', u' ');
+    text.replace(u'\n', u' ');
+    return text.trimmed();
+}
+
 bool isNoteLine(const QString &line)
 {
     const QString t = line.trimmed();
     return t.startsWith(u"- "_s) || t.startsWith(u"* "_s);
+}
+
+constexpr qsizetype kSnippetBefore = 30;
+constexpr qsizetype kSnippetAfter = 60;
+
+// A page line as it reads: without list markers, checkboxes, heading marks,
+// emphasis marks or table pipes.
+QString readableLine(const QString &line)
+{
+    static const QRegularExpression kLeadingMarks(
+        u"^\\s*(#{1,6}\\s+|[-*+]\\s+(\\[[ xX]\\]\\s+)?|\\d+[.)]\\s+)"_s);
+    static const QRegularExpression kEmphasis(u"\\*\\*|__|`"_s);
+    QString text = line;
+    text.remove(kLeadingMarks);
+    text.remove(kEmphasis);
+    if (text.trimmed().startsWith(u'|')) {
+        QStringList cells = text.split(u'|', Qt::SkipEmptyParts);
+        for (QString &cell : cells)
+            cell = cell.trimmed();
+        cells.removeAll(QString());
+        text = cells.join(u" · "_s);
+    }
+    return text.simplified();
+}
+
+// The line around `position` in `text`, readable and cut to a short window
+// around the match.
+QString snippetAround(const QString &text, qsizetype position, const QRegularExpression &pattern)
+{
+    const qsizetype lineStart = text.lastIndexOf(u'\n', position) + 1;
+    qsizetype lineEnd = text.indexOf(u'\n', position);
+    if (lineEnd < 0)
+        lineEnd = text.size();
+    QString line = readableLine(text.mid(lineStart, lineEnd - lineStart));
+    QRegularExpressionMatch found = pattern.match(line);
+    if (!found.hasMatch()) { // the match needs Markdown marks: show the line as written
+        line = text.mid(lineStart, lineEnd - lineStart).simplified();
+        found = pattern.match(line);
+    }
+    const qsizetype at = found.hasMatch() ? found.capturedStart() : 0;
+    const qsizetype length = found.hasMatch() ? found.capturedLength() : 0;
+    const qsizetype start = std::max<qsizetype>(0, at - kSnippetBefore);
+    const qsizetype end = std::min(line.size(), at + length + kSnippetAfter);
+    QString snippet = line.mid(start, end - start).trimmed();
+    if (start > 0)
+        snippet.prepend(u'…');
+    if (end < line.size())
+        snippet.append(u'…');
+    return snippet;
 }
 
 QString invalidTagMessage()
@@ -164,20 +223,74 @@ int NoteStore::openItemCount(const QString &context) const
     return open;
 }
 
-Result<> NoteStore::setItemDone(const QString &context, const NowItem &item, bool done)
+Result<QStringList> NoteStore::linesWithItem(const QString &context, const NowItem &item) const
 {
-    const QString path = currentStateFile(context);
-    QStringList lines = textfile::readLines(path);
+    if (auto ok = requireContext(context); !ok)
+        return std::unexpected(ok.error());
+    QStringList lines = textfile::readLines(currentStateFile(context));
     if (item.line < 0 || item.line >= lines.size())
         return failure(tr("That item no longer exists."));
-
-    QString &line = lines[item.line];
-    const auto parsed = syntax::parseChecklistLine(line);
+    const auto parsed = syntax::parseChecklistLine(lines[item.line]);
     if (!parsed || parsed->text != item.text)
         return failure(tr("That item was changed elsewhere; try again."));
+    return lines;
+}
 
-    line[parsed->markerPosition] = done ? u'x' : u' ';
-    return textfile::writeLines(path, lines);
+Result<> NoteStore::setItemDone(const QString &context, const NowItem &item, bool done)
+{
+    Result<QStringList> lines = linesWithItem(context, item);
+    if (!lines)
+        return std::unexpected(lines.error());
+    QString &line = (*lines)[item.line];
+    line[syntax::parseChecklistLine(line)->markerPosition] = done ? u'x' : u' ';
+    return textfile::writeLines(currentStateFile(context), *lines);
+}
+
+Result<> NoteStore::addItem(const QString &context, const QString &text)
+{
+    if (auto ok = requireContext(context); !ok)
+        return ok;
+    const QString clean = oneLine(text);
+    if (clean.isEmpty())
+        return failure(tr("The item is empty."));
+    return textfile::appendLine(currentStateFile(context), u"- [ ] "_s + clean,
+                                kCurrentStateHeader);
+}
+
+Result<> NoteStore::setItemText(const QString &context, const NowItem &item, const QString &text)
+{
+    const QString clean = oneLine(text);
+    if (clean.isEmpty())
+        return failure(tr("An item can't be empty."));
+    Result<QStringList> lines = linesWithItem(context, item);
+    if (!lines)
+        return std::unexpected(lines.error());
+    QString &line = (*lines)[item.line];
+    // Keep the indent, list marker and checkbox as they are: "- [x] ".
+    const qsizetype textStart = syntax::parseChecklistLine(line)->markerPosition + 2;
+    line = line.left(textStart) + u' ' + clean;
+    return textfile::writeLines(currentStateFile(context), *lines);
+}
+
+Result<> NoteStore::deleteItem(const QString &context, const NowItem &item)
+{
+    Result<QStringList> lines = linesWithItem(context, item);
+    if (!lines)
+        return std::unexpected(lines.error());
+    lines->removeAt(item.line);
+    return textfile::writeLines(currentStateFile(context), *lines);
+}
+
+int NoteStore::unreadableLineCount(const QString &context) const
+{
+    const QStringList lines = textfile::readLines(currentStateFile(context));
+    const qsizetype header = headerIndex(lines);
+    int count = 0;
+    for (qsizetype i = 0; i < lines.size(); ++i) {
+        if (i != header && !lines[i].trimmed().isEmpty() && !syntax::parseChecklistLine(lines[i]))
+            ++count;
+    }
+    return count;
 }
 
 Result<int> NoteStore::clearDoneItems(const QString &context)
@@ -240,6 +353,45 @@ Result<> NoteStore::writePage(const QString &context, const QString &slug, const
     if (auto ok = requireContext(context); !ok)
         return ok;
     return textfile::write(pageFile(context, slug), text);
+}
+
+QList<PageMatch> NoteStore::searchPages(const QString &context, const QString &query) const
+{
+    QList<PageMatch> result;
+    if (query.trimmed().isEmpty())
+        return result;
+    const QRegularExpression pattern = syntax::searchPattern(query);
+
+    QStringList slugs{kCurrentStateSlug};
+    for (const PageInfo &page : pages(context))
+        slugs << page.slug;
+
+    for (const QString &slug : slugs) {
+        const QString text = readPage(context, slug);
+        PageMatch match;
+        match.slug = slug;
+        match.title = pageTitle(context, slug);
+
+        // The "# Title" line counts as the title, not as text to show.
+        const QStringList lines = text.split(u'\n');
+        const qsizetype h = headerIndex(lines);
+        qsizetype bodyStart = 0;
+        for (qsizetype i = 0; i <= h; ++i)
+            bodyStart += lines[i].size() + 1;
+
+        for (auto it = pattern.globalMatch(text, bodyStart); it.hasNext();) {
+            const QRegularExpressionMatch found = it.next();
+            if (match.count++ == 0)
+                match.snippet = snippetAround(text, found.capturedStart(), pattern);
+        }
+        for (auto it = pattern.globalMatch(match.title); it.hasNext(); it.next())
+            ++match.count;
+        if (match.count > 0)
+            result.append(match);
+    }
+    std::stable_sort(result.begin(), result.end(),
+                     [](const PageMatch &a, const PageMatch &b) { return a.count > b.count; });
+    return result;
 }
 
 Result<QString> NoteStore::createPage(const QString &context, const QString &title)

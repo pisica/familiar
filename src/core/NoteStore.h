@@ -27,6 +27,15 @@ struct PageInfo {
     QDateTime modified;
 };
 
+// A page whose name or text contains a search.
+struct PageMatch {
+    QString slug;
+    QString title;
+    int count = 0; // occurrences in the page, its title included
+    QString
+        snippet; // the first match in the text, with some context; empty if only the title matched
+};
+
 // Where a quick note ended up.
 struct AddedNote {
     QStringList pages;        // titles of the tag pages written to
@@ -80,8 +89,17 @@ public:
     // --- Current state ------------------------------------------------------
     [[nodiscard]] QList<NowItem> currentState(const QString &context) const;
     [[nodiscard]] int openItemCount(const QString &context) const;
-    // Fails if the line changed since `item` was read.
+    // The item functions below fail if the item's line changed since `item`
+    // was read. Item text is kept to one line.
     [[nodiscard]] Result<> setItemDone(const QString &context, const NowItem &item, bool done);
+    // Adds an open item at the end, as written: tags are not read.
+    [[nodiscard]] Result<> addItem(const QString &context, const QString &text);
+    [[nodiscard]] Result<> setItemText(const QString &context, const NowItem &item,
+                                       const QString &text);
+    [[nodiscard]] Result<> deleteItem(const QString &context, const NowItem &item);
+    // Lines of the current-state file that are neither items, blank, nor its
+    // "# " title (added by editing the file by hand). They are kept, not shown.
+    [[nodiscard]] int unreadableLineCount(const QString &context) const;
     // Returns how many ticked items were removed.
     [[nodiscard]] Result<int> clearDoneItems(const QString &context);
 
@@ -89,6 +107,9 @@ public:
     [[nodiscard]] QList<PageInfo> pages(const QString &context) const;
     [[nodiscard]] QString pageTitle(const QString &context, const QString &slug) const;
     [[nodiscard]] QString readPage(const QString &context, const QString &slug) const;
+    // Pages (the current state included) whose title or text contains `query`,
+    // ignoring case: most matches first.
+    [[nodiscard]] QList<PageMatch> searchPages(const QString &context, const QString &query) const;
     [[nodiscard]] Result<> writePage(const QString &context, const QString &slug,
                                      const QString &text);
     // Returns the new page's slug.
@@ -108,6 +129,9 @@ public:
 
 private:
     [[nodiscard]] Result<> requireContext(const QString &context) const;
+    // The current-state file's lines, if `item` is still on its line as read.
+    [[nodiscard]] Result<QStringList> linesWithItem(const QString &context,
+                                                    const NowItem &item) const;
     [[nodiscard]] Result<> moveToTrash(const QString &path);
 
     QString m_root;

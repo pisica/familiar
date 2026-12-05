@@ -83,6 +83,7 @@ MainWindow::MainWindow(NoteStore &notes, ToolStore &tools, ToolRunner &runner, S
     connect(m_pages, &PagesPanel::pageSelected, m_editor, &PageEditor::openPage);
     connect(m_pages, &PagesPanel::aboutToModifyPages, m_editor, &PageEditor::save);
     connect(m_pages, &PagesPanel::clearDoneRequested, m_editor, &PageEditor::clearDoneItems);
+    connect(m_pages, &PagesPanel::searchChanged, m_editor, &PageEditor::setSearchText);
     connect(m_tools, &ToolsPanel::statusMessage, this, &MainWindow::showStatus);
     connect(m_pages, &PagesPanel::statusMessage, this, &MainWindow::showStatus);
     connect(m_editor, &PageEditor::statusMessage, this, &MainWindow::showStatus);
