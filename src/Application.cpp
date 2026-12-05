@@ -14,13 +14,11 @@
 #include "ui/SettingsDialog.h"
 
 #include <QApplication>
-#include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
 #include <QScreen>
 #include <QSystemTrayIcon>
 #include <QTimer>
-#include <QUrl>
 
 #include <algorithm>
 #include <chrono>
@@ -86,18 +84,13 @@ Application::Application(const QString &dataDir, QObject *parent)
         return ui::AppMenu::State{
             .context = m_context,
             .overlayVisible = m_overlay->isVisible(),
-            .quickNoteShortcut = m_hotkeys.shortcutText(HotkeyAction::QuickNote),
         };
     });
     connect(m_menu.get(), &ui::AppMenu::overlayVisibilityRequested, this,
             &Application::setOverlayVisible);
-    connect(m_menu.get(), &ui::AppMenu::quickNoteRequested, this, &Application::showQuickNoteBar);
-    connect(m_menu.get(), &ui::AppMenu::mainWindowRequested, this, &Application::showMainWindow);
     connect(m_menu.get(), &ui::AppMenu::contextRequested, this, &Application::selectContext);
     connect(m_menu.get(), &ui::AppMenu::newContextRequested, this,
             &Application::createContextInteractively);
-    connect(m_menu.get(), &ui::AppMenu::notesFolderRequested, this, &Application::openNotesFolder);
-    connect(m_menu.get(), &ui::AppMenu::settingsRequested, this, &Application::showSettings);
     connect(m_menu.get(), &ui::AppMenu::quitRequested, this, &Application::quitInteractively);
 
     m_overlay->setMenu(m_menu.get());
@@ -261,12 +254,6 @@ void Application::createContextInteractively()
 {
     if (const std::optional<QString> created = ui::promptNewContext(nullptr, m_notes))
         selectContext(*created);
-}
-
-void Application::openNotesFolder()
-{
-    const QString dir = m_context.isEmpty() ? m_notes.contextsDir() : m_notes.contextDir(m_context);
-    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
 }
 
 // --- Overlay ------------------------------------------------------------------

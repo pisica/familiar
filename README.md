@@ -100,16 +100,15 @@ Data is plain Markdown, one folder per game context:
 
 ## Tray icon and settings
 
-The tray icon opens the main window on click. Its menu is the same as the
-overlay's ⚙ menu:
+The tray icon opens the main window on click. Its menu, the same as the
+overlay's ⚙ menu, has:
 - show/hide the overlay
-- quick note
-- main window
 - switch game
 - **Running tools**: stop any tool, from any game
-- open the notes folder
-- Settings…
 - Quit
+
+Quick note has its own hotkey and overlay button; Settings and the game's
+folder are in the main window.
 
 **Quitting.** If tools set to *Stop when Familiar quits* are running, Quit
 lists them and lets you tick the ones to keep running this time (or keep all
@@ -117,7 +116,7 @@ of them). Tools get a few seconds to close cleanly and are then force-closed.
 `familiar quit` from a script, or logging out, applies each tool's setting
 without asking.
 
-**Settings** (also ⚙ Settings in the main window):
+**Settings** (⚙ Settings in the main window):
 - **Hotkeys:** click a field and press the keys; clear a field to turn that
   hotkey off. Changes apply immediately. If another app already uses a key
   combination, you're told and nothing changes.

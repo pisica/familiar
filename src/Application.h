@@ -59,7 +59,6 @@ private:
     void quitInteractively();
     void showDebugDialogs();
     void createContextInteractively();
-    void openNotesFolder();
 
     void startToolsForContext();
     void onAboutToQuit();

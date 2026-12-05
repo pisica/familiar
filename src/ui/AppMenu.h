@@ -13,6 +13,8 @@ namespace familiar::ui {
 
 // The app's menu, shared by the tray icon and the overlay's ⚙ button. It is
 // rebuilt each time it opens, so it always reflects the current state.
+// Quick note, the main window and settings are not in it: the overlay, the
+// tray icon's click and the main window offer them.
 class AppMenu final : public QMenu {
     Q_OBJECT
 
@@ -20,7 +22,6 @@ public:
     struct State {
         QString context;
         bool overlayVisible = true;
-        QString quickNoteShortcut;
     };
     using StateProvider = std::function<State()>;
 
@@ -29,12 +30,8 @@ public:
 
 signals:
     void overlayVisibilityRequested(bool visible);
-    void quickNoteRequested();
-    void mainWindowRequested();
     void contextRequested(const QString &context);
     void newContextRequested();
-    void notesFolderRequested();
-    void settingsRequested();
     void quitRequested();
 
 private:

@@ -26,18 +26,10 @@ void AppMenu::rebuild()
     overlay->setChecked(state.overlayVisible);
     connect(overlay, &QAction::toggled, this, &AppMenu::overlayVisibilityRequested);
 
-    QAction *quickNote = addAction(tr("Quick note"), this, &AppMenu::quickNoteRequested);
-    if (!state.quickNoteShortcut.isEmpty())
-        quickNote->setText(tr("Quick note") + u'\t' + state.quickNoteShortcut);
-    addAction(tr("Main window"), this, &AppMenu::mainWindowRequested);
     addSeparator();
 
     addGamesMenu(state);
     addRunningToolsMenu(state);
-    addSeparator();
-
-    addAction(tr("Open notes folder"), this, &AppMenu::notesFolderRequested);
-    addAction(tr("Settings…"), this, &AppMenu::settingsRequested);
     addSeparator();
     addAction(tr("Quit"), this, &AppMenu::quitRequested);
 }
