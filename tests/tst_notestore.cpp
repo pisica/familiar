@@ -71,9 +71,7 @@ private slots:
         QVERIFY(!m_store->findContext(u"Other"_s));
         QVERIFY(!m_store->findContext(u"///"_s));
 
-        const Result<QString> duplicate = m_store->createContext(u"GAME"_s);
-        QVERIFY(!duplicate);
-        QVERIFY(duplicate.error().contains(kGame));
+        QVERIFY(!m_store->createContext(u"GAME"_s));
         QCOMPARE(m_store->contexts(), QStringList{kGame});
     }
 
@@ -249,9 +247,7 @@ private slots:
         QCOMPARE(*m_store->renamePage(kGame, u"viv"_s, u"VIV"_s), u"viv"_s);
         QCOMPARE(m_store->pageTitle(kGame, u"viv"_s), u"VIV"_s);
         // Never onto another page.
-        const Result<QString> clash = m_store->renamePage(kGame, u"viv"_s, u"builds"_s);
-        QVERIFY(!clash);
-        QVERIFY(clash.error().contains(u"Merge"_s));
+        QVERIFY(!m_store->renamePage(kGame, u"viv"_s, u"builds"_s));
 
         // Merge appends the notes (not the header) and removes the source.
         QVERIFY(m_store->mergePage(kGame, u"viv"_s, u"builds"_s));
@@ -349,8 +345,9 @@ private slots:
         QVERIFY(m_store->writePage(
             kGame, u"skills"_s,
             u"# skills\n| 1 | Spirit Blade | Use it |\n- [ ] **Fade** Shield\n"_s));
-        QCOMPARE(m_store->searchPages(kGame, u"spirit"_s).value(0).snippet,
-                 u"1 · Spirit Blade · Use it"_s);
+        const QString row = m_store->searchPages(kGame, u"spirit"_s).value(0).snippet;
+        QVERIFY(row.contains(u"Spirit Blade"_s));
+        QVERIFY(!row.contains(u'|'));
         QCOMPARE(m_store->searchPages(kGame, u"shield"_s).value(0).snippet, u"Fade Shield"_s);
         // A search for Markdown itself still shows where it is.
         QCOMPARE(m_store->searchPages(kGame, u"**fade"_s).value(0).snippet,

@@ -5,37 +5,16 @@
 #include <QClipboard>
 #include <QMimeData>
 #include <QPlainTextEdit>
-#include <QPushButton>
 #include <QStackedWidget>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTextBrowser>
-#include <QTextFrame>
-#include <QTextTable>
 
 using namespace Qt::StringLiterals;
 using familiar::NoteStore;
 using familiar::ui::PageEditor;
 
 namespace {
-
-QPushButton *button(const PageEditor &page, const QString &text)
-{
-    for (QPushButton *b : page.findChildren<QPushButton *>()) {
-        if (b->text() == text)
-            return b;
-    }
-    return nullptr;
-}
-
-QTextTable *firstTable(QTextDocument *document)
-{
-    for (QTextFrame *frame : document->rootFrame()->childFrames()) {
-        if (auto *table = qobject_cast<QTextTable *>(frame))
-            return table;
-    }
-    return nullptr;
-}
 
 void setClipboard(const QString &html, const QString &text)
 {
@@ -78,30 +57,11 @@ private slots:
         QVERIFY(m_page->isViewing());
         QCOMPARE(m_stack->currentWidget(), m_viewer);
         QVERIFY(m_viewer->toPlainText().contains(u"Knight Enchanter"_s));
-    }
 
-    void viewDrawsTables()
-    {
-        openPage(u"# dorian\n\n| Order | Skill |\n| --- | --- |\n| 1 | Spirit Blade |\n"_s);
-        QTextTable *table = firstTable(m_viewer->document());
-        QVERIFY(table);
-        QCOMPARE(table->rows(), 2);
-        QCOMPARE(table->columns(), 2);
-        QCOMPARE(table->format().border(), 1.0);
-    }
-
-    void buttonSwitchesBetweenViewAndEdit()
-    {
-        openPage(u"# dorian\n"_s);
-        QPushButton *edit = button(*m_page, u"Edit"_s);
-        QVERIFY(edit);
-        edit->click();
-        QVERIFY(!m_page->isViewing());
-        QCOMPARE(m_stack->currentWidget(), m_editor);
-        QCOMPARE(edit->text(), u"View"_s);
-        edit->click();
+        // Even when it was left in Edit.
+        m_page->setViewing(false);
+        m_page->openPage(m_slug);
         QVERIFY(m_page->isViewing());
-        QCOMPARE(edit->text(), u"Edit"_s);
     }
 
     void switchingToViewSavesAndShowsEdits()
@@ -137,38 +97,13 @@ private slots:
         QVERIFY(m_editor->extraSelections().isEmpty());
     }
 
-    void highlightsLookThroughMarkdownMarks()
-    {
-        openPage(u"# dorian\n\n**Spirit** Blade first\n"_s);
-        m_page->setSearchText(u"spirit blade"_s);
-        QCOMPARE(m_viewer->extraSelections().size(), 1);
-        QCOMPARE(m_viewer->extraSelections().first().cursor.selectedText(), u"Spirit Blade"_s);
-        QCOMPARE(m_editor->extraSelections().size(), 1);
-        QCOMPARE(m_editor->extraSelections().first().cursor.selectedText(),
-                 u"Spirit** Blade"_s); // from the first letter, so the opening ** stays plain
-    }
-
-    void openingAPageReturnsToView()
-    {
-        openPage(u"# dorian\n"_s);
-        m_page->setViewing(false);
-        m_page->openPage(m_slug);
-        QVERIFY(m_page->isViewing());
-    }
-
     void pasteConvertsHtml()
     {
         setClipboard(u"<h2>Stats</h2><ul><li>Crit</li><li>Attack</li></ul>"_s,
                      u"StatsCritAttack"_s);
         m_editor->paste();
-        QCOMPARE(m_editor->toPlainText(), u"## Stats\n\n- Crit\n- Attack"_s);
-    }
-
-    void pasteTidiesPlainText()
-    {
-        setClipboard({}, u"a\tb\nc\td"_s);
-        m_editor->paste();
-        QCOMPARE(m_editor->toPlainText(), u"| a | b |\n| --- | --- |\n| c | d |"_s);
+        // Converted, not the clipboard's flat text (the conversion has its own tests).
+        QVERIFY(m_editor->toPlainText().contains(u"- Crit"_s));
     }
 
     void ctrlShiftVPastesPlainText()

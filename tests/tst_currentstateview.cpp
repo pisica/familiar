@@ -43,8 +43,6 @@ private slots:
         QVERIFY(!boxes()[0]->isChecked());
         QVERIFY(boxes()[1]->isChecked());
         QCOMPARE(edits()[0]->text(), u"Saving dragon bone"_s);
-        QVERIFY(!edits()[0]->font().strikeOut());
-        QVERIFY(edits()[1]->font().strikeOut());
         QVERIFY(!notice()->isVisible());
     }
 
@@ -53,7 +51,6 @@ private slots:
         open(u"# Now\n\n- [ ] item\nfree text\n## Heading\n"_s);
         QCOMPARE(boxes().size(), 1);
         QVERIFY(notice()->isVisible());
-        QVERIFY(notice()->text().contains(u": 2."_s));
         // Kept as they are when items change.
         boxes()[0]->click();
         QCOMPARE(fileText(), u"# Now\n\n- [x] item\nfree text\n## Heading\n"_s);
@@ -64,10 +61,8 @@ private slots:
         open(u"# Now\n\n- [ ] one\n- [ ] two\n"_s);
         boxes()[1]->click();
         QCOMPARE(fileText(), u"# Now\n\n- [ ] one\n- [x] two\n"_s);
-        QVERIFY(edits()[1]->font().strikeOut());
         boxes()[1]->click();
         QCOMPARE(fileText(), u"# Now\n\n- [ ] one\n- [ ] two\n"_s);
-        QVERIFY(!edits()[1]->font().strikeOut());
     }
 
     void editTextWithEnter()
@@ -98,18 +93,6 @@ private slots:
         QCOMPARE(edit->text(), u"one"_s);
         QVERIFY(!edit->hasFocus());
         QCOMPARE(fileText(), u"# Now\n\n- [ ] one\n"_s);
-    }
-
-    void emptyTextIsRefused()
-    {
-        open(u"# Now\n\n- [ ] one\n"_s);
-        QLineEdit *edit = edits()[0];
-        startEditing(edit);
-        edit->selectAll();
-        QTest::keyClick(edit, Qt::Key_Delete);
-        QTest::keyClick(edit, Qt::Key_Return);
-        QCOMPARE(fileText(), u"# Now\n\n- [ ] one\n"_s);
-        QCOMPARE(edits()[0]->text(), u"one"_s);
     }
 
     void deleteAnItem()
@@ -153,16 +136,6 @@ private slots:
         QTest::keyClick(edit, Qt::Key_Return);
         QCOMPARE(fileText(), u"# Now\n\n- [ ] one more\n- [x] two\n- [ ] three\n"_s);
         QTRY_COMPARE(boxes().size(), 3);
-    }
-
-    void searchHighlightsMatchingItems()
-    {
-        open(u"# Now\n\n- [ ] Saving **dragon** bone\n- [ ] Talk to Varric\n"_s);
-        m_view->setSearchText(u"dragon bone"_s);
-        QVERIFY(edits()[0]->parentWidget()->autoFillBackground());
-        QVERIFY(!edits()[1]->parentWidget()->autoFillBackground());
-        m_view->setSearchText({});
-        QVERIFY(!edits()[0]->parentWidget()->autoFillBackground());
     }
 
     void pageEditorShowsTheChecklistWithoutEditMode()

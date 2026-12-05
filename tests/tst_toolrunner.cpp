@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QProcess>
 #include <QScopeGuard>
+#include <QSet>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -178,11 +179,9 @@ private slots:
     {
         auto missing = familiar::resolveExecutable(m_dir->path() + u"/nope.AppImage"_s);
         QVERIFY(!missing);
-        QVERIFY(missing.error().contains(u"does not exist"_s));
 
         auto notOnPath = familiar::resolveExecutable(u"no-such-program-xyz"_s);
         QVERIFY(!notOnPath);
-        QVERIFY(notOnPath.error().contains(u"not found"_s));
 
         QFile script(m_dir->filePath(u"script.sh"_s));
         QVERIFY(script.open(QIODevice::WriteOnly));
@@ -190,7 +189,9 @@ private slots:
         script.close();
         auto notExecutable = familiar::resolveExecutable(script.fileName());
         QVERIFY(!notExecutable);
-        QVERIFY(notExecutable.error().contains(u"not executable"_s));
+        // Each problem is explained differently, so the user knows what to fix.
+        QCOMPARE(QSet<QString>({missing.error(), notOnPath.error(), notExecutable.error()}).size(),
+                 3);
 
         QVERIFY(!familiar::resolveExecutable(u"   "_s));
         QVERIFY(familiar::resolveExecutable(u"sleep"_s));

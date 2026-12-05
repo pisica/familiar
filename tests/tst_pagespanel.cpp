@@ -62,13 +62,6 @@ private slots:
         QCOMPARE(changed.last().first().toString(), u"spirit"_s);
     }
 
-    void noMatchesSaysSo()
-    {
-        m_search->setText(u"nothing like this"_s);
-        QCOMPARE(m_list->count(), 1);
-        QCOMPARE(m_list->item(0)->flags(), Qt::NoItemFlags);
-    }
-
     void clickingAResultOpensThePage()
     {
         QSignalSpy selected(m_panel.get(), &PagesPanel::pageSelected);

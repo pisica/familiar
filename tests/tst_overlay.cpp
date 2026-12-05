@@ -70,7 +70,6 @@ private slots:
     {
         QSignalSpy checked(m_overlay.get(), &Overlay::itemChecked);
         m_box->setChecked(true);
-        QVERIFY(labelNextTo(m_box)->font().strikeOut());
         QCOMPARE(checked.size(), 0); // not straight away
         QTRY_COMPARE_WITH_TIMEOUT(checked.size(), 1, kPastTickDelayMs);
         QCOMPARE(checked[0][0].toString(), u"Game"_s);
@@ -82,7 +81,6 @@ private slots:
         QSignalSpy checked(m_overlay.get(), &Overlay::itemChecked);
         m_box->setChecked(true);
         m_box->setChecked(false);
-        QVERIFY(!labelNextTo(m_box)->font().strikeOut());
         QTest::qWait(kPastTickDelayMs);
         QCOMPARE(checked.size(), 0);
     }

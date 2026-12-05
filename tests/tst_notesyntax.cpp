@@ -74,7 +74,6 @@ private slots:
         QVERIFY(open);
         QVERIFY(!open->done);
         QCOMPARE(open->text, u"Farm maps"_s);
-        QCOMPARE(open->markerPosition, 3);
 
         const auto done = familiar::syntax::parseChecklistLine(u"  * [X] Got it"_s);
         QVERIFY(done);

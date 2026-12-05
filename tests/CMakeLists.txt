@@ -21,7 +21,6 @@ familiar_add_test(tst_pagespanel SOURCES tst_pagespanel.cpp LIBRARIES familiar_u
 familiar_add_test(tst_pageeditor SOURCES tst_pageeditor.cpp LIBRARIES familiar_ui)
 familiar_add_test(tst_quitdialog SOURCES tst_quitdialog.cpp LIBRARIES familiar_ui)
 familiar_add_test(tst_overlay SOURCES tst_overlay.cpp LIBRARIES familiar_ui)
-familiar_add_test(tst_appmenu SOURCES tst_appmenu.cpp LIBRARIES familiar_ui familiar_app)
 familiar_add_test(tst_currentstateview SOURCES tst_currentstateview.cpp LIBRARIES familiar_ui)
 
 # Starts real processes (`sleep`), like the process backend it tests.

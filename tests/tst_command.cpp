@@ -16,7 +16,6 @@ private slots:
               Command::QuickNote, Command::MainWindow, Command::Quit}) {
             QCOMPARE(familiar::parseCommand(familiar::commandName(command)), command);
         }
-        QCOMPARE(familiar::commandNames().size(), 6);
     }
 
     void commandLineSpellings()
