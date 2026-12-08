@@ -161,7 +161,8 @@ without asking.
   AppImage, the entry follows it the next time you start it from its new
   place. If the menu starts a different copy, Settings says which and offers
   to switch. The entry is `~/.local/share/applications/familiar.desktop`, with
-  its icon in `~/.local/share/icons/hicolor/256x256/apps/familiar.png`.
+  its icon in `~/.local/share/icons/hicolor/<size>/apps/familiar.png`, one
+  per size.
 
 ## Hotkeys (Linux, X11)
 
@@ -223,6 +224,19 @@ ctest --preset dev
 ```
 
 The `release` preset builds an optimized version in `build/release/`.
+
+To build an AppImage (Linux, x86_64), with Qt and the other libraries bundled:
+
+```
+packaging/linux/build-appimage.sh
+```
+
+It makes a release build, runs the tests, installs into `build/AppDir` and
+packs `build/Familiar-<version>-x86_64.AppImage` with
+[linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) and its Qt plugin
+(downloaded once, at pinned versions, into `build/appimage-tools/`). The
+AppImage runs on distributions with the same or a newer glibc than the
+machine it was built on.
 
 Options:
 

@@ -30,4 +30,6 @@ familiar_add_test(tst_currentstateview SOURCES tst_currentstateview.cpp LIBRARIE
 # Starts real processes (`sleep`), like the process backend it tests.
 if(UNIX AND NOT APPLE)
     familiar_add_test(tst_toolrunner SOURCES tst_toolrunner.cpp LIBRARIES familiar_app)
+    # AppImages are Linux only; starts `env`.
+    familiar_add_test(tst_appimage SOURCES tst_appimage.cpp LIBRARIES familiar_platform)
 endif()

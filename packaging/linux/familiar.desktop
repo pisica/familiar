@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Familiar
+GenericName=Game companion
+Comment=Notes, a checklist and tools for the game you're playing
+Exec=familiar
+Icon=familiar
+Terminal=false
+Categories=Utility;
+StartupWMClass=familiar

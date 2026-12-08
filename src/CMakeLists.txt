@@ -22,6 +22,7 @@ familiar_configure_target(familiar_core)
 
 # --- platform ---------------------------------------------------------------
 add_library(familiar_platform STATIC
+    platform/AppImage.cpp platform/AppImage.h
     platform/GlobalHotkeys.h
     platform/MenuEntry.h
     platform/Process.h
@@ -92,6 +93,13 @@ add_library(familiar_ui STATIC
     ui/Widgets.cpp ui/Widgets.h
 )
 target_link_libraries(familiar_ui PUBLIC familiar_app Qt6::Widgets)
+# The app icon's sizes (made by art/make-icons.py), built into the program.
+# ui/AppIcon.cpp lists the same sizes.
+set(FAMILIAR_ICON_SIZES 16 22 24 32 48 64 128 256 512)
+set(FAMILIAR_ICON_SIZES ${FAMILIAR_ICON_SIZES} PARENT_SCOPE)
+list(TRANSFORM FAMILIAR_ICON_SIZES REPLACE "(.+)" "ui/icons/familiar-\\1.png"
+     OUTPUT_VARIABLE icon_files)
+qt_add_resources(familiar_ui app_icons PREFIX / BASE ui FILES ${icon_files})
 familiar_configure_target(familiar_ui)
 
 # --- executable -------------------------------------------------------------

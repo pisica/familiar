@@ -155,7 +155,7 @@ SettingsDialog::SettingsDialog(const Values &current, ApplyFunction apply, QWidg
 
         connect(m_addMenuEntry, &QPushButton::clicked, this, [this] {
             const QString program = platform::currentProgram();
-            if (auto added = platform::addMenuEntry(program, appIconImage()); !added)
+            if (auto added = platform::addMenuEntry(program, appIconImages()); !added)
                 showProblem(added.error());
             else
                 qCInfo(lcUi) << "Added to the applications menu:" << program;

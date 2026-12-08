@@ -4,6 +4,8 @@
 // further steps. Format: https://specifications.freedesktop.org/desktop-entry-spec/
 #include "platform/MenuEntry.h"
 
+#include "platform/AppImage.h"
+
 #include <QBuffer>
 #include <QCoreApplication>
 #include <QDir>
@@ -30,10 +32,17 @@ QString entryPath()
         + u"/familiar.desktop"_s;
 }
 
-QString iconPath()
+// The user's icon theme folder: the desktop looks the icon up by name there,
+// in the size that fits.
+QString iconThemeDir()
 {
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-        + u"/icons/hicolor/256x256/apps/familiar.png"_s;
+        + u"/icons/hicolor"_s;
+}
+
+QString iconPath(const QSize &size)
+{
+    return iconThemeDir() + u"/%1x%2/apps/familiar.png"_s.arg(size.width()).arg(size.height());
 }
 
 // A value of the "string" type: backslashes are escaped.
@@ -95,9 +104,9 @@ bool canAddMenuEntry()
 
 QString currentProgram()
 {
-    // Set by the AppImage runtime: the applicationFilePath() is then a file
-    // inside the temporarily mounted image, which is gone once Familiar quits.
-    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    // From an AppImage, applicationFilePath() is a file inside the
+    // temporarily mounted image, which is gone once Familiar quits.
+    const QString appImage = appImagePath();
     return appImage.isEmpty() ? QCoreApplication::applicationFilePath() : appImage;
 }
 
@@ -119,18 +128,20 @@ QString menuEntryProgram()
     return {};
 }
 
-Result<void> addMenuEntry(const QString &program, const QImage &icon)
+Result<void> addMenuEntry(const QString &program, const QList<QImage> &icons)
 {
     if (program.contains(u'\n') || program.contains(u'\r'))
         return failure(tr("The program's path contains a line break, which a menu entry "
                           "cannot hold. Move or rename the program and try again."));
 
-    QByteArray png;
-    QBuffer pngBuffer(&png);
-    if (!pngBuffer.open(QIODevice::WriteOnly) || !icon.save(&pngBuffer, "PNG"))
-        return failure(tr("Could not create the menu entry's icon."));
-    if (auto saved = save(iconPath(), png); !saved)
-        return saved;
+    for (const QImage &icon : icons) {
+        QByteArray png;
+        QBuffer pngBuffer(&png);
+        if (icon.isNull() || !pngBuffer.open(QIODevice::WriteOnly) || !icon.save(&pngBuffer, "PNG"))
+            return failure(tr("Could not create the menu entry's icon."));
+        if (auto saved = save(iconPath(icon.size()), png); !saved)
+            return saved;
+    }
 
     const QString entry = u"[Desktop Entry]\n"
                           u"Type=Application\n"
@@ -138,32 +149,34 @@ Result<void> addMenuEntry(const QString &program, const QImage &icon)
                           u"GenericName=Game companion\n"
                           u"Comment=Notes, a checklist and tools for the game you're playing\n"
                           u"Exec=%1\n"
-                          u"Icon=%2\n"
+                          u"Icon=familiar\n"
                           u"Terminal=false\n"
-                          u"Categories=Game;Utility;\n"
+                          u"Categories=Utility;\n"
                           u"StartupWMClass=familiar\n"
-                          u"%3%4\n"_s.arg(escapeValue(execValue(program)),
-                                          escapeValue(iconPath()), kProgramKey,
+                          u"%2%3\n"_s.arg(escapeValue(execValue(program)), kProgramKey,
                                           escapeValue(program));
     return save(entryPath(), entry.toUtf8());
 }
 
 Result<void> removeMenuEntry()
 {
-    QFile::remove(iconPath());
+    // Every size, including any an earlier version saved.
+    const QDir themeDir(iconThemeDir());
+    for (const QString &sizeDir : themeDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot))
+        QFile::remove(themeDir.filePath(sizeDir + u"/apps/familiar.png"_s));
     if (hasMenuEntry() && !QFile::remove(entryPath()))
         return failure(tr("Could not remove %1.").arg(entryPath()));
     return {};
 }
 
-Result<bool> followMovedProgram(const QString &program, const QImage &icon)
+Result<bool> followMovedProgram(const QString &program, const QList<QImage> &icons)
 {
     if (!hasMenuEntry())
         return false;
     const QString current = menuEntryProgram();
     if (current == program || (!current.isEmpty() && QFileInfo::exists(current)))
         return false;
-    if (auto added = addMenuEntry(program, icon); !added)
+    if (auto added = addMenuEntry(program, icons); !added)
         return std::unexpected(added.error());
     return true;
 }

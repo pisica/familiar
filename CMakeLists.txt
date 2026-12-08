@@ -24,6 +24,10 @@ include(cmake/ProjectOptions.cmake)
 
 add_subdirectory(src)
 
+if(UNIX AND NOT APPLE)
+    add_subdirectory(packaging/linux)
+endif()
+
 if(FAMILIAR_BUILD_TESTS)
     enable_testing()
     find_package(Qt6 REQUIRED COMPONENTS Test)

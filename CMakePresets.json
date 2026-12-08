@@ -41,6 +41,11 @@
       "output": {
         "outputOnFailure": true
       }
+    },
+    {
+      "name": "release",
+      "inherits": "dev",
+      "configurePreset": "release"
     }
   ]
 }

@@ -375,7 +375,7 @@ void Application::showDebugDialogs()
 void Application::followMovedProgram()
 {
     const QString program = platform::currentProgram();
-    if (auto followed = platform::followMovedProgram(program, ui::appIconImage()); !followed)
+    if (auto followed = platform::followMovedProgram(program, ui::appIconImages()); !followed)
         qCWarning(lcApp).noquote() << followed.error();
     else if (*followed)
         qCInfo(lcApp) << "The applications menu entry now starts" << program;

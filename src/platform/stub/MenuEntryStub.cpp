@@ -24,7 +24,7 @@ QString menuEntryProgram()
     return {};
 }
 
-Result<void> addMenuEntry(const QString &, const QImage &)
+Result<void> addMenuEntry(const QString &, const QList<QImage> &)
 {
     return failure(QCoreApplication::translate("MenuEntry",
                                                "Adding a menu entry isn't supported here."));
@@ -35,7 +35,7 @@ Result<void> removeMenuEntry()
     return {};
 }
 
-Result<bool> followMovedProgram(const QString &, const QImage &)
+Result<bool> followMovedProgram(const QString &, const QList<QImage> &)
 {
     return false;
 }

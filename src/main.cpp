@@ -1,6 +1,7 @@
 #include "app/Logging.h"
 #include "app/Paths.h"
 #include "Application.h"
+#include "platform/AppImage.h"
 #include "ui/Theme.h"
 #include "Version.h"
 
@@ -75,10 +76,14 @@ Options parseCommandLine(const QApplication &app)
 
 int main(int argc, char *argv[])
 {
+    familiar::platform::leaveAppImageEnvironment();
     QApplication app(argc, argv);
     QApplication::setApplicationName(QLatin1StringView(familiar::kApplicationId));
     QApplication::setApplicationDisplayName(QLatin1StringView(familiar::kApplicationName));
     QApplication::setApplicationVersion(QLatin1StringView(familiar::kVersion));
+    // Lets the desktop match Familiar's windows to its menu entry (and icon),
+    // which it needs on Wayland; on X11 StartupWMClass does it too.
+    QGuiApplication::setDesktopFileName(QLatin1StringView(familiar::kApplicationId));
     QApplication::setQuitOnLastWindowClosed(false);
 
     const Options options = parseCommandLine(app);
