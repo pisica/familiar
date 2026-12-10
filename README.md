@@ -37,8 +37,9 @@ chmod +x Familiar-*-x86_64.AppImage
 ./Familiar-*-x86_64.AppImage
 ```
 
-Nothing else needs installing: Qt and the libraries it uses are inside the
-AppImage. To start Familiar from your desktop's applications menu, open
+It runs on Ubuntu 22.04, Debian 12, Linux Mint 21 or newer, and other
+distributions from 2022 on (glibc 2.35 or newer). Nothing else needs
+installing: Qt and the libraries it uses are inside the AppImage. To start Familiar from your desktop's applications menu, open
 **Settings** in the main window and choose **Add to menu**.
 
 **Updating:** replace the AppImage with the new one. If the new file has a
@@ -49,9 +50,12 @@ it.
 AppImage. Your notes stay in the notes folder (see [Notes](#notes)); delete
 them too if you no longer want them.
 
-If the AppImage doesn't start, run it from a terminal to see why. On systems
-without FUSE, `./Familiar-*-x86_64.AppImage --appimage-extract-and-run` runs it
-without mounting the image.
+If the AppImage doesn't start, run it from a terminal to see why:
+- `libOpenGL.so.0: cannot open shared object file`: install your
+  distribution's `libopengl0` package (`sudo apt install libopengl0` on Debian,
+  Ubuntu or Mint). Most desktops already have it.
+- on systems without FUSE, `./Familiar-*-x86_64.AppImage --appimage-extract-and-run`
+  runs it without mounting the image.
 
 To build Familiar yourself instead, see [Building](#building).
 
@@ -290,7 +294,8 @@ packs `build/Familiar-<version>-x86_64.AppImage` with
 [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) and its Qt plugin
 (downloaded once, at pinned versions, into `build/appimage-tools/`). The
 AppImage runs on distributions with the same or a newer glibc than the
-machine it was built on.
+machine it was built on. Releases are built on Ubuntu 22.04 with GCC 12 by
+`.github/workflows/release.yml`, when a `v*` tag is pushed.
 
 Options:
 
