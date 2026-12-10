@@ -1,0 +1,63 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the main window
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Familiar version
+      description: Output of `familiar --version` (or the AppImage's file name).
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you run Familiar
+      options:
+        - AppImage from a release
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution and desktop
+      placeholder: e.g. Linux Mint 22.2, Cinnamon
+    validations:
+      required: true
+  - type: dropdown
+    id: session
+    attributes:
+      label: Session
+      description: "`echo $XDG_SESSION_TYPE` shows it."
+      options:
+        - X11
+        - Wayland
+        - Don't know
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: >
+        Attach or paste `~/.local/state/familiar/familiar.log` (it never contains
+        note text). For more detail, run Familiar once with
+        `QT_LOGGING_RULES="familiar.*.debug=true"`.
+      render: text

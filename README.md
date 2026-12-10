@@ -3,6 +3,8 @@
 **A companion for your games: where you left off, what you're working toward,
 and the tools you play with.**
 
+<!-- Screenshot or short video of the overlay over a game, and the main window. -->
+
 Come back to a game after months, or years, and pick up where you left off.
 Familiar keeps notes for each game:
 - a small always-on-top overlay shows your **current state**: what you're
@@ -13,12 +15,45 @@ Familiar keeps notes for each game:
 - the companion apps you use with each game (build planners, trade tools,
   wikis) start from one place
 
-**Platform:** Linux on X11 for now. Wayland and Windows are planned. There are
-no releases yet: build it from source (see [Building](#building)).
+Your notes are plain Markdown files in a folder you choose. You can read,
+edit, back them up or sync them with any other tool.
+
+**Platform:** Linux (x86_64) on X11. On Wayland, Familiar runs through
+XWayland, but its global hotkeys and overlay need an X11 session to work
+fully. Wayland and Windows support is planned.
 
 **Games must run in borderless windowed mode** for the overlay to show on top.
 Nothing can draw over a game in exclusive fullscreen. Most games offer a
 borderless or windowed-fullscreen option.
+
+## Install
+
+Download `Familiar-<version>-x86_64.AppImage` from the
+[latest release](https://github.com/pisica/familiar/releases/latest), then make
+it executable and start it:
+
+```
+chmod +x Familiar-*-x86_64.AppImage
+./Familiar-*-x86_64.AppImage
+```
+
+Nothing else needs installing: Qt and the libraries it uses are inside the
+AppImage. To start Familiar from your desktop's applications menu, open
+**Settings** in the main window and choose **Add to menu**.
+
+**Updating:** replace the AppImage with the new one. If the new file has a
+different name or folder, start it once from there and the menu entry follows
+it.
+
+**Uninstalling:** in Settings, choose **Remove from menu**, then delete the
+AppImage. Your notes stay in the notes folder (see [Notes](#notes)); delete
+them too if you no longer want them.
+
+If the AppImage doesn't start, run it from a terminal to see why. On systems
+without FUSE, `./Familiar-*-x86_64.AppImage --appimage-extract-and-run` runs it
+without mounting the image.
+
+To build Familiar yourself instead, see [Building](#building).
 
 ## Notes
 
@@ -188,6 +223,25 @@ pre-launch script, or bound to a desktop shortcut.
 Data folder: `--data`, else `$FAMILIAR_DATA`, else `devdata/` in the repo for
 dev builds, else the standard folders (see Notes above).
 
+## Troubleshooting
+
+Familiar logs to `~/.local/state/familiar/familiar.log`, and to the terminal
+when there is one: startup details, game switches, tools started and stopped,
+every error shown on screen, Qt's own warnings, and "Quit normally" at the
+end. A log that ends without that line means Familiar crashed. Note text is
+never logged. Attach the log when [reporting a bug](https://github.com/pisica/familiar/issues/new/choose).
+
+Logging categories: `familiar.app`, `familiar.ipc`, `familiar.tools`,
+`familiar.hotkeys`, `familiar.ui` (errors shown to the user). Info and above
+are logged by default. For more, for one run:
+
+```
+QT_LOGGING_RULES="familiar.*.debug=true" familiar
+```
+
+or, to keep it on, put `familiar.*.debug=true` under `[Rules]` in
+`~/.config/QtProject/qtlogging.ini` (delete the file to go back).
+
 ## Building
 
 Requirements:
@@ -250,6 +304,16 @@ Code style: `.clang-format` (run `clang-format -i` on changed files) and
 `.editorconfig`. The build uses strict warnings and Qt's strict string
 handling: no implicit `char*` ↔ `QString` conversions; use `u"..."_s`.
 
+To check the UI without a screen (or without covering a running game):
+
+```
+FAMILIAR_DEBUG_GRAB=/some/dir QT_QPA_PLATFORM=offscreen ./build/dev/bin/familiar main
+```
+
+This saves `main.png` and `overlay.png` in that folder. Add
+`FAMILIAR_DEBUG_GRAB_DIALOGS=1` to also save `settings.png` and, if tools set
+to stop on quit are running, `quit.png`.
+
 ## Project layout
 
 ```
@@ -263,49 +327,26 @@ src/
   Application.*  owns everything above and wires it together.
   main.cpp       command line, single-instance hand-off, startup.
 tests/        one Qt Test suite per component (tst_*.cpp).
+packaging/    install rules and the AppImage build (packaging/linux/).
+art/          icon sources and the script that renders the icon sizes.
 ```
 
 Each layer only depends on the ones above it in this list. Fallible operations
 return `familiar::Result<T>` (`std::expected<T, QString>`): a value, or an
 error message ready to show the user.
 
-## Debugging
+## Roadmap
 
-Familiar logs to `~/.local/state/familiar/familiar.log` (and to the terminal,
-when there is one): startup details, game switches, tools started and
-stopped, every error shown on screen, Qt's own warnings, and "Quit normally"
-at the end. A log that ends without that line means Familiar crashed. Note
-text is never logged.
+- Wayland: global hotkeys and the overlay without XWayland
+- Windows, then macOS. Tools already start there, but their running state
+  isn't tracked yet.
 
-Logging categories: `familiar.app`, `familiar.ipc`, `familiar.tools`,
-`familiar.hotkeys`, `familiar.ui` (errors shown to the user). Info and above
-are logged by default. For more, for one run:
+Changes in each release are listed in [CHANGELOG.md](CHANGELOG.md).
 
-```
-QT_LOGGING_RULES="familiar.*.debug=true" ./build/dev/bin/familiar
-```
+## Feedback
 
-or, to keep it on, put `familiar.*.debug=true` under `[Rules]` in
-`~/.config/QtProject/qtlogging.ini` (delete the file to go back).
-
-To check the UI without a screen (or without covering a running game):
-
-```
-FAMILIAR_DEBUG_GRAB=/some/dir QT_QPA_PLATFORM=offscreen ./build/dev/bin/familiar main
-```
-
-This saves `main.png` and `overlay.png` in that folder. Add
-`FAMILIAR_DEBUG_GRAB_DIALOGS=1` to also save `settings.png` and, if tools set
-to stop on quit are running, `quit.png`.
-
-## Status
-
-- Done: overlay, quick-note bar with tag routing and completion, X11 global
-  hotkeys, single instance with a command line, main window (games, tools,
-  page editor), tray icon, settings, running tools kept visible across game
-  switches, renames and deletes.
-- Next: AppImage release (with an in-app install step), Wayland, Windows. On
-  Windows and macOS, tools start but their running state isn't tracked yet.
+Bug reports and ideas are welcome as
+[issues](https://github.com/pisica/familiar/issues/new/choose).
 
 ## License
 
