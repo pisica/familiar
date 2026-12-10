@@ -8,6 +8,8 @@ compatible; the notes file format is kept readable by every later version.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
 The first release.
 
 ### Added
@@ -38,4 +40,5 @@ The first release.
 - Log file in `~/.local/state/familiar/`, rotated at about 1 MB.
 - AppImage packaging for x86_64 Linux, with Qt bundled.
 
-[Unreleased]: https://github.com/pisica/familiar/commits/main
+[Unreleased]: https://github.com/pisica/familiar/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/pisica/familiar/releases/tag/v0.1.0
